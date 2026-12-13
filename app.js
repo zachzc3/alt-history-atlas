@@ -67,6 +67,7 @@ let topo, provObj, provFeatures, lakes, pathEls = [], featById = new Map(), elBy
 let meshes = {};
 // Optional US county layer (loaded on demand). When on, it replaces the US state provinces.
 const COUNTY_URL = 'https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json';
+const cStateByName = new Map();
 let cTopo = null, cObj = null, cFeats = [], cEls = [], countiesOn = false;
 let projection, geoPath, H = 1000;
 const svg = d3.select('#map');
@@ -201,7 +202,7 @@ async function loadCounties() {
   const obj = t.objects.counties;
   obj.geometries = obj.geometries.filter(g => String(g.id) < '57'); // 50 states + DC only
   const stateName = {};
-  topojson.feature(t, t.objects.states).features.forEach(f => { stateName[String(f.id)] = f.properties.name; });
+  topojson.feature(t, t.objects.states).features.forEach(f => { stateName[String(f.id)] = f.properties.name; cStateByName.set(f.properties.name, String(f.id)); });
   const feats = topojson.feature(t, obj).features;
   feats.forEach((f, i) => {
     const id = String(f.id);
@@ -341,9 +342,27 @@ function updateDerived() {
   if (!topo) return;
   const a = snap().assign;
   const own = g => a[g.properties.id] || '';
-  const usaBoth = (x, y) => countiesOn && x.properties.a3 === 'USA' && y.properties.a3 === 'USA';
-  const usaAny = (x, y) => countiesOn && (x.properties.a3 === 'USA' || y.properties.a3 === 'USA');
-  L.natb.attr('d', geoPath(topojson.mesh(topo, provObj, (x, y) => x !== y && !usaAny(x, y) && own(x) !== own(y)))
+  // With counties on, the US states are hidden, so the border between a US state and a foreign
+  // province is drawn when any county of that state is held by a different nation than the neighbour.
+  const isUS = g => g.properties.a3 === 'USA';
+  const stOwners = new Map();
+  if (countiesOn) for (const g of cObj.geometries) {
+    const s = g.properties.st; (stOwners.get(s) || stOwners.set(s, new Set()).get(s)).add(own(g));
+  }
+  const usBorder = (us, other) => {
+    const owners = stOwners.get(cStateByName.get(us.properties.n));
+    if (!owners) return false;
+    const o = own(other);
+    for (const v of owners) if (v !== o) return true;
+    return false;
+  };
+  const keep = (x, y) => {
+    if (x === y) return false;
+    if (!countiesOn || (!isUS(x) && !isUS(y))) return own(x) !== own(y);
+    if (isUS(x) && isUS(y)) return false;
+    return isUS(x) ? usBorder(x, y) : usBorder(y, x);
+  };
+  L.natb.attr('d', geoPath(topojson.mesh(topo, provObj, keep))
     + (countiesOn ? geoPath(topojson.mesh(cTopo, cObj, (x, y) => x !== y && own(x) !== own(y))) : ''));
 
   // Labels: one per nation, on its largest contiguous piece, sized to fit.

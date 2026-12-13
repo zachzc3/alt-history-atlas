@@ -5,7 +5,7 @@ A browser map editor for alternate-history scenarios. Paint real-world provinces
 ## Features
 
 - **Province-level base map**: all 4,596 first-level regions (states, provinces, oblasts…) from Natural Earth, with modern country borders, coastlines and lakes.
-- **US counties** (optional): tick *US counties* under Layers to swap the US states for ~3,100 counties (loaded from us-atlas on demand). The **State** tool (S) fills every county in a state. County and state assignments are stored separately; nation borders between US counties and neighbouring countries aren't drawn yet.
+- **US counties** (optional): tick *US counties* under Layers to swap the US states for ~3,100 counties (loaded from us-atlas on demand). The **State** tool (S) fills every county in a state. County and state assignments are stored separately. Borders with Canada/Mexico are drawn per state, so a state split between nations may show the full border segment.
 - **Projections**: Winkel Tripel (default), Robinson, Equal Earth, Miller, Equirectangular, Mercator.
 - **Painting tools**: brush (click or drag across provinces), whole-country fill, eraser, picker. Undo/redo.
 - **Nations**: name, colour and lore notes. Labels are placed and sized on the map automatically, with bold borders between nations.
