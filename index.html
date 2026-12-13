@@ -99,8 +99,8 @@
     <ul class="muted keys">
       <li><b>Click / drag</b> paint with the current tool</li>
       <li><b>Scroll</b> zoom · <b>Hand tool (H)</b>, <b>right-drag</b> or <b>Space+drag</b> pan</li>
-      <li><b>B</b> brush · <b>C</b> whole country · <b>E</b> eraser · <b>I</b> pick nation</li>
-      <li><b>Ctrl+Z / Ctrl+Y</b> undo / redo · <b>0</b> reset view</li>
+      <li><b>B</b> brush · <b>D</b> district · <b>S</b> province · <b>C</b> country · <b>N</b> continent · <b>E</b> eraser · <b>I</b> picker</li>
+      <li><b>[ / ]</b> brush size · <b>Ctrl+Z / Ctrl+Y</b> undo / redo · <b>0</b> reset view</li>
     </ul>
   </section>
 </aside>
@@ -116,12 +116,18 @@
     <button data-tool="erase" class="tool" title="Eraser (E)">Eraser</button>
     <button data-tool="pick" class="tool" title="Pick the nation under the cursor (I)">Picker</button>
     <span class="sep"></span>
+    <label id="brushSizeWrap" title="Brush & eraser size in screen pixels ([ / ] to adjust)">Size
+      <input type="range" id="brushSize" min="1" max="80" value="1">
+      <span id="brushSizeVal">1</span>
+    </label>
+    <span class="sep"></span>
     <button id="undoBtn" title="Undo (Ctrl+Z)">Undo</button>
     <button id="redoBtn" title="Redo (Ctrl+Y)">Redo</button>
     <button id="resetView" title="Reset view (0)">Reset view</button>
     <span id="activeChip"></span>
   </div>
   <svg id="map" role="img" aria-label="World map"></svg>
+  <div id="brushRing" hidden></div>
   <div id="hover" hidden></div>
   <div id="status">Loading map data…</div>
 </main>

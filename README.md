@@ -8,7 +8,7 @@ A browser map editor for alternate-history scenarios. Paint real-world provinces
 - **Admin levels**: 0 continent, 1 country, 2 state/province (base map), 3 district (counties etc.), 4 sub-district. Under Map, pick a detail level per country: USA, Canada, France, Germany, India, Brazil, Mexico, Russia, China, Australia, Italy, Spain, Japan and Indonesia. Layers load on demand. Very fine layers (e.g. thousands of municipalities) are merged into larger units inside each parent.
 - **Painting across levels**: tools are Brush (what you see), District, Province, Country and Continent. Finer units inherit their parent owner until you paint them; painting a parent clears its overrides. Erasing a unit inside an owned parent marks it explicitly unowned.
 - **Projections**: Winkel Tripel (default), Robinson, Equal Earth, Miller, Equirectangular, Mercator.
-- **Painting tools**: brush (click or drag across provinces), whole-country fill, eraser, picker. Undo/redo.
+- **Painting tools**: adjustable-size round brush and eraser (`1` to `80px` in screen space, so zooming in makes it finer), District/Province/Country/Continent fills, Hand pan tool, picker, and undo/redo.
 - **Nations**: name, colour and lore notes. Labels are placed and sized on the map automatically, with bold borders between nations.
 - **Timeline**: dated snapshots, each its own map with a label and notes. "Next snapshot" copies the current map so you can edit the next era. A play button steps through them.
 - **Scenarios**: as many as you like, each with point-of-divergence notes. You can duplicate a scenario to branch it.
@@ -20,8 +20,9 @@ A browser map editor for alternate-history scenarios. Paint real-world provinces
 | --- | --- |
 | Paint | Click or drag on the map |
 | Zoom | Scroll wheel |
-| Pan | Right-drag, or hold Space and drag |
-| Tools | **B** brush, **C** country, **E** eraser, **I** picker |
+| Pan | **Hand tool (H)**, right-drag, or hold Space and drag |
+| Tools | **B** brush, **D** district, **S** province, **C** country, **N** continent, **E** eraser, **I** picker |
+| Brush size | Toolbar slider, or **[** / **]** |
 | Undo / redo | Ctrl+Z / Ctrl+Y |
 | Reset view | **0** |
 

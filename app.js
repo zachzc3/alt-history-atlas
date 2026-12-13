@@ -41,7 +41,7 @@ if (!state || !Array.isArray(state.scenarios) || !state.scenarios.length) {
   const s = newScenario('My first timeline');
   state = { current: s.id, scenarios: [s] };
 }
-const settings = Object.assign({ projection: 'winkel3', labels: true, prov: true, countries: true, natb: true, grat: false, detail: {} }, loadJSON(SETTINGS));
+const settings = Object.assign({ projection: 'winkel3', labels: true, prov: true, countries: true, natb: true, grat: false, brushSize: 1, detail: {} }, loadJSON(SETTINGS));
 if (settings.counties) settings.detail.USA = 3; // migrate the old US counties toggle
 delete settings.counties;
 
@@ -137,6 +137,7 @@ function layout() {
   L.coast.attr('d', geoPath(meshes.coast));
   L.lakes.attr('d', geoPath(lakes));
   labelCache = null;
+  clearCenters();
   updateDerived();
   applyLayerVisibility();
 }
@@ -231,7 +232,7 @@ async function loadLayer(a3, lv) {
     (childrenOf.get(parent) || childrenOf.set(parent, []).get(parent)).push(f.properties.id);
     return el;
   });
-  detail[a3][lv] = { topo: t, obj, feats, els, mesh: topojson.mesh(t, obj) };
+  detail[a3][lv] = { topo: t, obj, feats, els, mesh: topojson.mesh(t, obj), centers: null };
 }
 
 function layoutDetail() {
@@ -356,11 +357,96 @@ function provAt(x, y) {
   return el && el.__data__ && el.__data__.properties && L.prov.node().contains(el) ? el.__data__ : null;
 }
 
+// Cached SVG-space centroids for fast circle-brush hit testing (built lazily per projection).
+let provCenters = null;
+function clearCenters() {
+  provCenters = null;
+  for (const a3 in detail) for (const lv in detail[a3]) detail[a3][lv].centers = null;
+}
+function centersFor(feats) {
+  return feats.map(f => {
+    const [x, y] = geoPath.centroid(f);
+    return Number.isFinite(x) && Number.isFinite(y) ? [x, y, f.properties.id, f.properties.a3] : null;
+  });
+}
+function clientToRoot(x, y) {
+  const ctm = root.node().getScreenCTM();
+  if (!ctm) return null;
+  const pt = svg.node().createSVGPoint();
+  pt.x = x; pt.y = y;
+  const p = pt.matrixTransform(ctm.inverse());
+  return { x: p.x, y: p.y, scale: Math.hypot(ctm.a, ctm.b) };
+}
+function dist2Seg(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+  let t = len2 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  const rx = px - (ax + t * dx), ry = py - (ay + t * dy);
+  return rx * rx + ry * ry;
+}
+function applyBrushAt(clientX, clientY, fUnder) {
+  const owner = tool === 'erase' ? null : activeNation;
+  if (fUnder) setOwner(fUnder.properties.id, owner);
+  const radPx = settings.brushSize | 0;
+  if (radPx <= 1) return;
+  const cur = clientToRoot(clientX, clientY);
+  if (!cur) return;
+  const r = radPx / cur.scale, r2 = r * r;
+  const prev = stroke.prev || cur;
+  stroke.prev = cur;
+  const minX = Math.min(prev.x, cur.x) - r, maxX = Math.max(prev.x, cur.x) + r;
+  const minY = Math.min(prev.y, cur.y) - r, maxY = Math.max(prev.y, cur.y) + r;
+  const hit = list => {
+    for (const c of list) {
+      if (!c) continue;
+      const [cx, cy, id] = c;
+      if (cx < minX || cx > maxX || cy < minY || cy > maxY) continue;
+      if (dist2Seg(cx, cy, prev.x, prev.y, cur.x, cur.y) <= r2) setOwner(id, owner);
+    }
+  };
+  if (!provCenters) provCenters = centersFor(provFeatures);
+  for (const c of provCenters) {
+    if (!c || levelOf(c[3]) > 2) continue;
+    const [cx, cy, id] = c;
+    if (cx < minX || cx > maxX || cy < minY || cy > maxY) continue;
+    if (dist2Seg(cx, cy, prev.x, prev.y, cur.x, cur.y) <= r2) setOwner(id, owner);
+  }
+  for (const a3 in detail) {
+    const lv = levelOf(a3), l = detail[a3][lv];
+    if (lv < 3 || !l) continue;
+    if (!l.centers) l.centers = centersFor(l.feats);
+    hit(l.centers);
+  }
+}
+
+let lastPointer = null;
+function updateBrushRing(clientX, clientY) {
+  const ring = $('brushRing');
+  const rad = settings.brushSize | 0;
+  const show = (tool === 'brush' || tool === 'erase') && rad > 1 && !spaceDown && clientX != null;
+  ring.hidden = !show;
+  if (!show) return;
+  const r = $('stage').getBoundingClientRect();
+  ring.style.left = (clientX - r.left) + 'px';
+  ring.style.top = (clientY - r.top) + 'px';
+  ring.style.width = (rad * 2) + 'px';
+  ring.style.height = (rad * 2) + 'px';
+  ring.classList.toggle('erase', tool === 'erase');
+}
+function setBrushSize(v) {
+  settings.brushSize = Math.max(1, Math.min(80, Math.round(v)));
+  $('brushSize').value = settings.brushSize;
+  $('brushSizeVal').textContent = settings.brushSize === 1 ? '1' : settings.brushSize + 'px';
+  saveSettings();
+  if (lastPointer) updateBrushRing(lastPointer[0], lastPointer[1]);
+}
+
 svg.on('pointerdown', e => {
   if (typing()) document.activeElement.blur(); // so keyboard shortcuts work after editing a field
   if (e.button !== 0 || spaceDown || tool === 'pan') return;
   const f = provAt(e.clientX, e.clientY);
-  if (!f) return;
+  const wide = (tool === 'brush' || tool === 'erase') && (settings.brushSize | 0) > 1;
+  if (!f && !wide) return;
   if (tool === 'pick') {
     const owner = ownerOf(f.properties, snap().assign);
     selectNation(owner || null);
@@ -368,16 +454,22 @@ svg.on('pointerdown', e => {
     return;
   }
   if (tool !== 'erase' && !activeNation) { flash('Add or select a nation first, then paint.', 2500); return; }
-  stroke = { snapId: snap().id, changes: new Map(), done: new Set() };
-  applyTool(f);
+  stroke = { snapId: snap().id, changes: new Map(), done: new Set(), prev: null };
+  if (tool === 'brush' || tool === 'erase') applyBrushAt(e.clientX, e.clientY, f);
+  else applyTool(f);
   e.preventDefault();
 });
 svg.on('pointermove', e => {
+  lastPointer = [e.clientX, e.clientY];
   const f = provAt(e.clientX, e.clientY);
-  if (stroke && f) applyTool(f);
+  if (stroke) {
+    if (tool === 'brush' || tool === 'erase') applyBrushAt(e.clientX, e.clientY, f);
+    else if (f) applyTool(f);
+  }
+  updateBrushRing(e.clientX, e.clientY);
   showHover(e, f);
 });
-svg.on('pointerleave', () => { $('hover').hidden = true; });
+svg.on('pointerleave', () => { lastPointer = null; $('hover').hidden = true; $('brushRing').hidden = true; });
 window.addEventListener('pointerup', endStroke);
 window.addEventListener('blur', endStroke);
 
@@ -537,6 +629,7 @@ function setTool(t) {
   tool = t;
   svg.classed('panning', t === 'pan' || spaceDown);
   document.querySelectorAll('.tool').forEach(b => b.classList.toggle('active', b.dataset.tool === t));
+  if (lastPointer) updateBrushRing(lastPointer[0], lastPointer[1]);
   renderNations();
 }
 
@@ -613,6 +706,9 @@ $('undoBtn').onclick = () => undo(undoStack, redoStack, 0);
 $('redoBtn').onclick = () => undo(redoStack, undoStack, 1);
 $('resetView').onclick = () => svg.transition().duration(400).call(zoom.transform, d3.zoomIdentity);
 
+$('brushSize').oninput = e => setBrushSize(+e.target.value);
+setBrushSize(settings.brushSize);
+
 $('projSelect').value = settings.projection;
 $('projSelect').onchange = e => { settings.projection = e.target.value; saveSettings(); svg.call(zoom.transform, d3.zoomIdentity); if (topo) layout(); };
 $('detailList').onchange = e => { const s = e.target.closest('select'); if (s) setLevel(s.dataset.a3, +s.value); };
@@ -629,12 +725,14 @@ window.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? $('redoBtn').click() : $('undoBtn').click(); return; }
   if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); $('redoBtn').click(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.code === 'Space') { e.preventDefault(); if (!spaceDown) { spaceDown = true; svg.classed('panning', true); } return; }
+  if (e.code === 'Space') { e.preventDefault(); if (!spaceDown) { spaceDown = true; svg.classed('panning', true); $('brushRing').hidden = true; } return; }
   const map = { b: 'brush', h: 'pan', d: 'district', s: 'state', c: 'country', n: 'continent', e: 'erase', i: 'pick' };
   if (map[k]) setTool(map[k]);
+  if (k === '[') setBrushSize(settings.brushSize <= 8 ? 1 : settings.brushSize - 8);
+  if (k === ']') setBrushSize(settings.brushSize === 1 ? 10 : settings.brushSize + 8);
   if (k === '0') $('resetView').click();
 });
-window.addEventListener('keyup', e => { if (e.code === 'Space') { spaceDown = false; svg.classed('panning', tool === 'pan'); } });
+window.addEventListener('keyup', e => { if (e.code === 'Space') { spaceDown = false; svg.classed('panning', tool === 'pan'); if (lastPointer) updateBrushRing(lastPointer[0], lastPointer[1]); } });
 
 // ---------------------------------------------------------------- import / export
 function download(blob, name) {
