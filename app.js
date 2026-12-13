@@ -83,8 +83,8 @@ const zoom = d3.zoom()
   .filter(e => {
     if (e.type === 'wheel') return true;
     if (e.type === 'dblclick') return false;
-    if (e.type === 'touchstart') return e.touches.length > 1;
-    return e.button === 1 || e.button === 2 || spaceDown;
+    if (e.type === 'touchstart') return e.touches.length > 1 || tool === 'pan';
+    return e.button === 1 || e.button === 2 || spaceDown || (tool === 'pan' && e.button === 0);
   })
   .on('zoom', e => root.attr('transform', e.transform));
 svg.call(zoom).on('dblclick.zoom', null);
@@ -288,7 +288,7 @@ function provAt(x, y) {
 
 svg.on('pointerdown', e => {
   if (typing()) document.activeElement.blur(); // so keyboard shortcuts work after editing a field
-  if (e.button !== 0 || spaceDown) return;
+  if (e.button !== 0 || spaceDown || tool === 'pan') return;
   const f = provAt(e.clientX, e.clientY);
   if (!f) return;
   if (tool === 'pick') {
@@ -451,6 +451,7 @@ function renderNations() {
 function selectNation(id) { activeNation = id; if (tool === 'erase') setTool('brush'); renderNations(); }
 function setTool(t) {
   tool = t;
+  svg.classed('panning', t === 'pan' || spaceDown);
   document.querySelectorAll('.tool').forEach(b => b.classList.toggle('active', b.dataset.tool === t));
   renderNations();
 }
@@ -546,11 +547,11 @@ window.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); $('redoBtn').click(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'Space') { e.preventDefault(); if (!spaceDown) { spaceDown = true; svg.classed('panning', true); } return; }
-  const map = { b: 'brush', c: 'country', s: 'state', e: 'erase', i: 'pick' };
+  const map = { b: 'brush', h: 'pan', c: 'country', s: 'state', e: 'erase', i: 'pick' };
   if (map[k]) setTool(map[k]);
   if (k === '0') $('resetView').click();
 });
-window.addEventListener('keyup', e => { if (e.code === 'Space') { spaceDown = false; svg.classed('panning', false); } });
+window.addEventListener('keyup', e => { if (e.code === 'Space') { spaceDown = false; svg.classed('panning', tool === 'pan'); } });
 
 // ---------------------------------------------------------------- import / export
 function download(blob, name) {

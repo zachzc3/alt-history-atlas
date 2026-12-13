@@ -97,7 +97,7 @@
     <h2>Controls</h2>
     <ul class="muted keys">
       <li><b>Click / drag</b> paint with the current tool</li>
-      <li><b>Scroll</b> zoom · <b>right-drag</b> or <b>Space+drag</b> pan</li>
+      <li><b>Scroll</b> zoom · <b>Hand tool (H)</b>, <b>right-drag</b> or <b>Space+drag</b> pan</li>
       <li><b>B</b> brush · <b>C</b> whole country · <b>E</b> eraser · <b>I</b> pick nation</li>
       <li><b>Ctrl+Z / Ctrl+Y</b> undo / redo · <b>0</b> reset view</li>
     </ul>
@@ -106,6 +106,7 @@
 
 <main id="stage">
   <div id="toolbar">
+    <button data-tool="pan" class="tool" title="Hand: drag to move the map (H)">Hand</button>
     <button data-tool="brush" class="tool active" title="Brush: paint provinces (B)">Brush</button>
     <button data-tool="country" class="tool" title="Fill a whole modern country (C)">Country</button>
     <button data-tool="state" class="tool" title="Fill a whole US state's counties (S)">State</button>
