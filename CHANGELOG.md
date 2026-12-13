@@ -1,0 +1,55 @@
+# What we built
+
+Alt History Atlas is a free, browser-based map editor for alternate history. Live at https://zachzc3.github.io/alt-history-atlas/.
+
+## 1. A province-level map editor (Dec 12, 2026)
+
+The first version from another tool showed only countries and had never been tested, so the editor was rebuilt from scratch.
+
+- **Base map:** all 4,596 states and provinces in the world (Natural Earth), with coastlines, lakes and modern country borders. The default projection is Winkel Tripel; Robinson, Equal Earth, Miller, Equirectangular and Mercator are also available.
+- **Painting:** create nations with a name and colour, then paint provinces by clicking or dragging. Tools fill a whole province or country, erase, or pick a nation from the map. Undo and redo work for every stroke.
+- **Readable maps:** nation names are placed and sized on the map automatically, and bold lines mark the borders between nations.
+- **Organizing:** scenarios hold a point-of-divergence note. Each scenario has a timeline of dated snapshots with their own notes, and a play button steps through them.
+- **Saving and sharing:** work saves in the browser automatically. Scenarios export and import as JSON, and maps export as PNG or SVG.
+- **Bug fixed during testing:** oceans first rendered grey because simplifying the data had turned some provinces inside out. They are now repaired when the map loads.
+- **Published** to GitHub Pages.
+
+## 2. Finer detail and better tools (Dec 12, 2026)
+
+- **Detail levels** from continent and country down to district and sub-district, with county-level layers for 14 countries (US, Canada, France, Germany, India, Brazil, Mexico, Russia, China, Australia, Italy, Spain, Japan, Indonesia). They load only when switched on.
+- **Fill tools** for district, province, country and continent. Finer units inherit their parent's owner until painted.
+- **Brush size** slider (1 to 80 px) with a cursor ring, plus a Hand tool for panning.
+
+## 3. Real-history maps and flag maps (Dec 13, 2026)
+
+- **Built-in history atlas:** real-world maps at milestone years, playable as one timeline from AD 1 to today. **Branch from this map** copies any of them into a new editable scenario, to start a "what if" from that moment.
+- **Flag maps:** each nation filled with its flag, cut to the shape of its territory. The history maps use period flags, such as the 34-star US flag in 1861, the Imperial German flag in 1914 and the Soviet flag in 1989. Colonies show their empire's flag. In your own scenarios you can pick from about 300 flags or upload one.
+- **True historical borders:** an optional red dashed overlay of the real borders, to compare with the province-snapped maps.
+
+## 4. More milestones (Dec 13, 2026)
+
+The atlas now has 33 maps:
+
+| Era | Maps |
+| --- | --- |
+| Ancient and medieval | AD 1 (Rome), 500 (after Rome), 800 (Charlemagne), 1066 (Norman Conquest), 1279 (Mongols), 1492 |
+| Early modern | 1500, 1530 (Charles V), 1600, 1648 (Westphalia), 1700, 1715 (Utrecht), 1783, 1800 |
+| 19th century | 1815 (Congress of Vienna), 1861 (Civil War), 1870, 1878 (Congress of Berlin), 1880, 1900 |
+| World wars | 1914, 1920 (post-Versailles), 1930, 1939, 1945 |
+| Cold War | 1949 (Iron Curtain), 1960 (Year of Africa), 1962 (Cuban Missile Crisis), 1980, 1980 alliance blocs, 1989 |
+| Today | 2000, present day |
+
+## How accurate the history maps are
+
+- Borders come from the open historical-basemaps dataset (GPL-3.0). Each modern province goes to whichever state covered most of it, so borders follow today's province lines and are approximate.
+- 1861, 1939, 1949, 1962, 1980, 1989 and 2000 have no source map. They are built from nearby years or today's borders with rules in `tools/build_history.py`, and each map's notes say how it was made.
+- Errors spotted in the source were fixed, such as Cambodia under Japan in 1938 and colonies shown as independent in 1960. Others may remain.
+
+## Rebuilding the data
+
+- `tools/build_data.py`: base provinces and lakes
+- `tools/fetch_admin.py`, `tools/build_admin.py`: district layers
+- `tools/build_history.py`: the history atlas
+- `tools/fetch_flags.py`: flags
+
+See the README for sources and licences.
