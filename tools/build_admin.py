@@ -27,6 +27,8 @@ EPS = 0.002   # degrees; "touching" tolerance
 
 # country -> list of (our level, geoBoundaries level, label, unit cap)
 CFG = {
+    'POL': [(3, 'ADM2', 'Counties', 400)], 'TUR': [(3, 'ADM2', 'Districts', 1100)],
+    'ZAF': [(3, 'ADM2', 'Districts', 300)],
     'USA': [(3, 'ADM2', 'Counties', 3300)],
     'CAN': [(3, 'ADM3', 'Subdivisions', 1500)],
     'FRA': [(3, 'ADM3', 'Arrondissements', 400), (4, 'ADM4', 'Cantons', 2100)],
@@ -243,14 +245,14 @@ def build_country(iso, provs_by_a3, report):
             if lvl == 3:
                 u['p'] = u['parent']
                 pn = pname.get(u['p'], '')
-                props = {'id': uid, 'n': u['label'], 'p': u['p'], 'a3': iso, 't': label[:-1] if label.endswith('s') else label,
+                props = {'id': uid, 'n': u['label'], 'p': u['p'], 'a3': iso, 't': label[:-3] + 'y' if label.endswith('ies') else label.removesuffix('s'),
                          'c': f'{pn}, {country_name}'}
             else:
                 pu = next(x for x in prev if x['id'] == u['parent'])
                 u['p'] = pu['p']
                 pn = pname.get(u['p'], '')
                 props = {'id': uid, 'n': u['label'], 'p': u['p'], 'p3': u['parent'], 'a3': iso,
-                         't': label[:-1] if label.endswith('s') else label, 'c': f"{pu['label']}, {pn}, {country_name}"}
+                         't': label[:-3] + 'y' if label.endswith('ies') else label.removesuffix('s'), 'c': f"{pu['label']}, {pn}, {country_name}"}
             feats.append({'type': 'Feature', 'properties': props, 'geometry': mapping(u['geom'])})
         tol = tol_for([u['geom'] for u in final])
         topo = tp.Topology({'type': 'FeatureCollection', 'features': feats}, object_name='u',
