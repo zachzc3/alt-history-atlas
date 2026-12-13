@@ -19,6 +19,7 @@ const MAP_CSS = `
 .prov path:hover{stroke:#000;stroke-width:1.5;vector-effect:non-scaling-stroke}
 .lakes{fill:#9dcbf5;stroke:#3d4f66;stroke-width:.4;vector-effect:non-scaling-stroke;pointer-events:none}
 .provb{fill:none;stroke:#a89c62;stroke-opacity:.75;stroke-width:.35;vector-effect:non-scaling-stroke;pointer-events:none}
+.cntyb{fill:none;stroke:#8a8a8a;stroke-opacity:.7;stroke-width:.25;vector-effect:non-scaling-stroke;pointer-events:none}
 .ctryb{fill:none;stroke:#555;stroke-width:.6;vector-effect:non-scaling-stroke;pointer-events:none}
 .coast{fill:none;stroke:#2d3a4a;stroke-width:.6;vector-effect:non-scaling-stroke;pointer-events:none}
 .natb{fill:none;stroke:#111;stroke-width:1.5;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}
@@ -40,7 +41,7 @@ if (!state || !Array.isArray(state.scenarios) || !state.scenarios.length) {
   const s = newScenario('My first timeline');
   state = { current: s.id, scenarios: [s] };
 }
-const settings = Object.assign({ projection: 'winkel3', labels: true, prov: true, countries: true, natb: true, grat: false }, loadJSON(SETTINGS));
+const settings = Object.assign({ projection: 'winkel3', labels: true, prov: true, countries: true, natb: true, grat: false, counties: false }, loadJSON(SETTINGS));
 
 let saveTimer = null;
 function save() {
@@ -64,12 +65,15 @@ let spaceDown = false;
 // ---------------------------------------------------------------- map setup
 let topo, provObj, provFeatures, lakes, pathEls = [], featById = new Map(), elById = new Map();
 let meshes = {};
+// Optional US county layer (loaded on demand). When on, it replaces the US state provinces.
+const COUNTY_URL = 'https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json';
+let cTopo = null, cObj = null, cFeats = [], cEls = [], countiesOn = false;
 let projection, geoPath, H = 1000;
 const svg = d3.select('#map');
 svg.append('style').text(MAP_CSS);
 const root = svg.append('g').attr('class', 'root');
 const L = {};
-['sphere', 'grat', 'prov', 'provb', 'ctryb', 'coast', 'lakes', 'natb', 'labels', 'outline'].forEach(k => {
+['sphere', 'grat', 'prov', 'provb', 'cntyb', 'ctryb', 'coast', 'lakes', 'natb', 'labels', 'outline'].forEach(k => {
   L[k] = (k === 'prov' || k === 'labels') ? root.append('g').attr('class', k) : root.append('path').attr('class', k);
 });
 
@@ -122,6 +126,7 @@ function layout() {
   L.grat.attr('d', geoPath(d3.geoGraticule10()));
   pathEls.forEach((el, i) => el.setAttribute('d', geoPath(provFeatures[i]) || ''));
   L.provb.attr('d', geoPath(meshes.prov));
+  if (cTopo) { cEls.forEach((el, i) => el.setAttribute('d', geoPath(cFeats[i]) || '')); L.cntyb.attr('d', geoPath(meshes.cnty)); }
   L.ctryb.attr('d', geoPath(meshes.ctry));
   L.coast.attr('d', geoPath(meshes.coast));
   L.lakes.attr('d', geoPath(lakes));
@@ -135,6 +140,7 @@ function applyLayerVisibility() {
   L.provb.attr('display', settings.prov ? null : 'none');
   L.ctryb.attr('display', settings.countries ? null : 'none');
   L.natb.attr('display', settings.natb ? null : 'none');
+  L.cntyb.attr('display', countiesOn ? null : 'none');
   L.labels.attr('display', settings.labels ? null : 'none');
 }
 
@@ -186,6 +192,45 @@ async function loadData() {
   layout();
   repaintAll();
   flash(`${provFeatures.length.toLocaleString()} provinces loaded`, 2500);
+  if (settings.counties) setCounties(true);
+}
+
+async function loadCounties() {
+  flash('Loading US counties…', 0);
+  const t = await fetch(COUNTY_URL).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  const obj = t.objects.counties;
+  obj.geometries = obj.geometries.filter(g => String(g.id) < '57'); // 50 states + DC only
+  const stateName = {};
+  topojson.feature(t, t.objects.states).features.forEach(f => { stateName[String(f.id)] = f.properties.name; });
+  const feats = topojson.feature(t, obj).features;
+  feats.forEach((f, i) => {
+    const id = String(f.id);
+    f.properties = { id: 'US-' + id, a3: 'USA', n: f.properties.name, t: 'County', c: `${stateName[id.slice(0, 2)] || ''}, United States`, st: id.slice(0, 2), county: true };
+    obj.geometries[i].properties = f.properties; // so merges/meshes can read owners
+  });
+  cTopo = t; cObj = obj; cFeats = feats;
+  meshes.cnty = topojson.mesh(t, obj, (a, b) => a !== b);
+  const g = L.prov.node();
+  feats.forEach(f => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    el.__data__ = f; el.style.display = 'none';
+    g.appendChild(el); cEls.push(el);
+    featById.set(f.properties.id, f); elById.set(f.properties.id, el);
+  });
+  layout();
+}
+
+async function setCounties(on) {
+  if (on && !cTopo) {
+    try { await loadCounties(); }
+    catch (err) { flash('Could not load US counties (needs internet).', 4000); on = false; $('optCounties').checked = false; settings.counties = false; saveSettings(); return; }
+  }
+  countiesOn = on;
+  cEls.forEach(el => { el.style.display = on ? '' : 'none'; });
+  pathEls.forEach((el, i) => { if (provFeatures[i].properties.a3 === 'USA') el.style.display = on ? 'none' : ''; });
+  applyLayerVisibility();
+  updateDerived(); repaintAll();
+  flash(on ? `${cFeats.length.toLocaleString()} US counties on. Counties are painted separately from US states.` : 'US counties off', 3500);
 }
 
 // ---------------------------------------------------------------- painting
@@ -198,6 +243,7 @@ function fillFor(f, assign) {
 function repaintAll() {
   const a = snap().assign;
   pathEls.forEach(el => el.setAttribute('fill', fillFor(el.__data__, a)));
+  cEls.forEach(el => el.setAttribute('fill', fillFor(el.__data__, a)));
   updateDerived();
 }
 
@@ -217,7 +263,12 @@ function applyTool(f) {
   if (tool === 'brush') return setOwner(id, activeNation);
   if (tool === 'country') {
     const a3 = f.properties.a3;
-    for (const g of provFeatures) if (g.properties.a3 === a3) setOwner(g.properties.id, activeNation);
+    const pool = a3 === 'USA' && countiesOn ? cFeats : provFeatures;
+    for (const g of pool) if (g.properties.a3 === a3) setOwner(g.properties.id, activeNation);
+  }
+  if (tool === 'state') {
+    if (!f.properties.county) return setOwner(id, activeNation); // counties off: behaves like the brush
+    for (const g of cFeats) if (g.properties.st === f.properties.st) setOwner(g.properties.id, activeNation);
   }
 }
 function endStroke() {
@@ -290,17 +341,25 @@ function updateDerived() {
   if (!topo) return;
   const a = snap().assign;
   const own = g => a[g.properties.id] || '';
-  L.natb.attr('d', geoPath(topojson.mesh(topo, provObj, (x, y) => x !== y && own(x) !== own(y))));
+  const usaBoth = (x, y) => countiesOn && x.properties.a3 === 'USA' && y.properties.a3 === 'USA';
+  const usaAny = (x, y) => countiesOn && (x.properties.a3 === 'USA' || y.properties.a3 === 'USA');
+  L.natb.attr('d', geoPath(topojson.mesh(topo, provObj, (x, y) => x !== y && !usaAny(x, y) && own(x) !== own(y)))
+    + (countiesOn ? geoPath(topojson.mesh(cTopo, cObj, (x, y) => x !== y && own(x) !== own(y))) : ''));
 
   // Labels: one per nation, on its largest contiguous piece, sized to fit.
-  const byNation = new Map();
-  for (const g of provObj.geometries) { const o = own(g); if (o) (byNation.get(o) || byNation.set(o, []).get(o)).push(g); }
+  const byNation = new Map(), byNationC = new Map();
+  const add = (m, o, g) => (m.get(o) || m.set(o, []).get(o)).push(g);
+  for (const g of provObj.geometries) { const o = own(g); if (o && !(countiesOn && g.properties.a3 === 'USA')) add(byNation, o, g); }
+  if (countiesOn) for (const g of cObj.geometries) { const o = own(g); if (o) add(byNationC, o, g); }
   const data = [];
   for (const n of sc().nations) {
-    const geoms = byNation.get(n.id); if (!geoms) continue;
-    const merged = topojson.merge(topo, geoms);
+    const geoms = byNation.get(n.id), cg = byNationC.get(n.id);
+    if (!geoms && !cg) continue;
+    const polys = [];
+    if (geoms) polys.push(...topojson.merge(topo, geoms).coordinates);
+    if (cg) polys.push(...topojson.merge(cTopo, cg).coordinates);
     let best = null, bestArea = 0;
-    for (const poly of merged.coordinates) {
+    for (const poly of polys) {
       const p = { type: 'Polygon', coordinates: poly }, ar = geoPath.area(p);
       if (ar > bestArea) { bestArea = ar; best = p; }
     }
@@ -452,6 +511,8 @@ $('resetView').onclick = () => svg.transition().duration(400).call(zoom.transfor
 
 $('projSelect').value = settings.projection;
 $('projSelect').onchange = e => { settings.projection = e.target.value; saveSettings(); svg.call(zoom.transform, d3.zoomIdentity); if (topo) layout(); };
+$('optCounties').checked = settings.counties;
+$('optCounties').onchange = e => { settings.counties = e.target.checked; saveSettings(); setCounties(e.target.checked); };
 [['optLabels', 'labels'], ['optProv', 'prov'], ['optCountries', 'countries'], ['optNationBorders', 'natb'], ['optGrat', 'grat']].forEach(([el, key]) => {
   $(el).checked = settings[key];
   $(el).onchange = e => { settings[key] = e.target.checked; saveSettings(); applyLayerVisibility(); };
@@ -466,7 +527,7 @@ window.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); $('redoBtn').click(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'Space') { e.preventDefault(); if (!spaceDown) { spaceDown = true; svg.classed('panning', true); } return; }
-  const map = { b: 'brush', c: 'country', e: 'erase', i: 'pick' };
+  const map = { b: 'brush', c: 'country', s: 'state', e: 'erase', i: 'pick' };
   if (map[k]) setTool(map[k]);
   if (k === '0') $('resetView').click();
 });
