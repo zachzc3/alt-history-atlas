@@ -5,6 +5,7 @@ Usage: python tools/fetch_admin.py            (downloads everything in WANT)
 import json, os, sys, urllib.request
 
 WANT = {
+    'POL': ['ADM2'], 'TUR': ['ADM2'], 'ZAF': ['ADM2'],
     'USA': ['ADM2'], 'CAN': ['ADM2', 'ADM3'], 'FRA': ['ADM3', 'ADM4'], 'DEU': ['ADM3'],
     'IND': ['ADM2', 'ADM3'], 'BRA': ['ADM2'], 'MEX': ['ADM2'], 'RUS': ['ADM2'], 'CHN': ['ADM2'],
     'AUS': ['ADM2'], 'ITA': ['ADM4'], 'ESP': ['ADM3'], 'JPN': ['ADM2'], 'IDN': ['ADM2'],

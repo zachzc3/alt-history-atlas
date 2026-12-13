@@ -27,8 +27,12 @@
 
   <section>
     <h2>Real history</h2>
-    <p class="muted">Open a real-world map, then branch it to start your own timeline from that moment.</p>
+    <p class="muted">Select a date to explore. Editable branches use modern provinces.</p>
     <div id="historyList" class="hist"><span class="muted">Loading…</span></div>
+    <div id="historyMode" class="muted" hidden>
+      <label class="check"><input type="checkbox" id="optSource"> Historical shapes</label>
+      <div id="historyStatus"></div>
+    </div>
     <button id="branchBtn" title="Copy the map shown into a new, editable scenario">Branch from this map</button>
   </section>
 
@@ -88,13 +92,14 @@
       </select>
     </label>
     <label class="check"><input type="checkbox" id="optFlags"> Flag map (fill nations with their flags)</label>
-    <label class="check"><input type="checkbox" id="optRef"> True historical borders (real-history maps)</label>
+    <label class="check"><input type="checkbox" id="optRef"> Compare historical outlines</label>
     <label class="check"><input type="checkbox" id="optLabels" checked> Nation labels</label>
-    <label class="check"><input type="checkbox" id="optProv" checked> Province borders</label>
+    <label class="check"><input type="checkbox" id="optProv" checked> Modern states &amp; provinces</label>
     <label class="check"><input type="checkbox" id="optCountries" checked> Modern country borders</label>
     <label class="check"><input type="checkbox" id="optNationBorders" checked> Bold nation borders</label>
     <label class="check"><input type="checkbox" id="optGrat"> Graticule</label>
-    <div class="muted" style="margin-top:8px">Detail level per country (admin level 3 / 4):</div>
+    <div class="muted" style="margin-top:8px">Modern districts &amp; counties</div>
+    <input type="search" id="detailSearch" placeholder="Find a country or district type" aria-label="Filter administrative layers">
     <div id="detailList"><span class="muted">Loading…</span></div>
   </section>
 
@@ -126,7 +131,7 @@
     <button data-tool="pan" class="tool" title="Hand: drag to move the map (H)">Hand</button>
     <button data-tool="brush" class="tool active" title="Brush: paint the unit under the cursor, at whatever detail level is shown (B)">Brush</button>
     <button data-tool="district" class="tool" title="Fill a whole district / county, including its sub-districts (D)">District</button>
-    <button data-tool="state" class="tool" title="Fill a whole state / province (S)">Province</button>
+    <button data-tool="state" class="tool" title="Fill a whole state / province (S)">State / Province</button>
     <button data-tool="country" class="tool" title="Fill a whole modern country (C)">Country</button>
     <button data-tool="continent" class="tool" title="Fill a whole continent (N)">Continent</button>
     <button data-tool="erase" class="tool" title="Eraser (E)">Eraser</button>
