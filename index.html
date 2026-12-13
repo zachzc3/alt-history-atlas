@@ -26,6 +26,13 @@
   </section>
 
   <section>
+    <h2>Real history</h2>
+    <p class="muted">Open a real-world map, then branch it to start your own timeline from that moment.</p>
+    <div id="historyList" class="hist"><span class="muted">Loading…</span></div>
+    <button id="branchBtn" title="Copy the map shown into a new, editable scenario">Branch from this map</button>
+  </section>
+
+  <section>
     <h2>Timeline</h2>
     <div class="row">
       <button id="playBtn" title="Play through snapshots">▶</button>
@@ -56,6 +63,13 @@
         <input id="neName" aria-label="Nation name">
         <input id="neColor" type="color" aria-label="Nation colour">
       </div>
+      <div class="row">
+        <img id="neFlagImg" class="flagthumb" alt="" hidden>
+        <input id="neFlag" list="flagList" placeholder="Flag: type a country or empire" aria-label="Flag">
+        <button id="neFlagUpload" title="Use your own image as this nation's flag">Upload</button>
+        <input id="neFlagFile" type="file" accept="image/*" hidden>
+      </div>
+      <datalist id="flagList"></datalist>
       <textarea id="neNotes" rows="3" placeholder="Government, ruler, history, lore…" aria-label="Nation notes"></textarea>
       <div class="row"><span id="neStats" class="muted"></span><button id="neDelete" class="danger">Delete nation</button></div>
     </div>
@@ -73,6 +87,8 @@
         <option value="mercator">Mercator</option>
       </select>
     </label>
+    <label class="check"><input type="checkbox" id="optFlags"> Flag map (fill nations with their flags)</label>
+    <label class="check"><input type="checkbox" id="optRef"> True historical borders (real-history maps)</label>
     <label class="check"><input type="checkbox" id="optLabels" checked> Nation labels</label>
     <label class="check"><input type="checkbox" id="optProv" checked> Province borders</label>
     <label class="check"><input type="checkbox" id="optCountries" checked> Modern country borders</label>

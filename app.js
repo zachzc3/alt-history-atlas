@@ -23,6 +23,8 @@ const MAP_CSS = `
 .ctryb{fill:none;stroke:#555;stroke-width:.6;vector-effect:non-scaling-stroke;pointer-events:none}
 .coast{fill:none;stroke:#2d3a4a;stroke-width:.6;vector-effect:non-scaling-stroke;pointer-events:none}
 .natb{fill:none;stroke:#111;stroke-width:1.5;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}
+.flags image{pointer-events:none}
+.refb{fill:none;stroke:#e00000;stroke-opacity:.95;stroke-width:1.8;stroke-dasharray:6 4;vector-effect:non-scaling-stroke;pointer-events:none}
 .labels text{font-family:Georgia,'Times New Roman',serif;font-weight:bold;text-anchor:middle;dominant-baseline:middle;fill:#111;stroke:#fff;stroke-opacity:.75;paint-order:stroke;stroke-linejoin:round;pointer-events:none;letter-spacing:.04em}
 `;
 
@@ -41,7 +43,7 @@ if (!state || !Array.isArray(state.scenarios) || !state.scenarios.length) {
   const s = newScenario('My first timeline');
   state = { current: s.id, scenarios: [s] };
 }
-const settings = Object.assign({ projection: 'winkel3', labels: true, prov: true, countries: true, natb: true, grat: false, brushSize: 1, detail: {} }, loadJSON(SETTINGS));
+const settings = Object.assign({ projection: 'winkel3', labels: true, prov: true, countries: true, natb: true, grat: false, brushSize: 1, detail: {}, flags: false, ref: false }, loadJSON(SETTINGS));
 if (settings.counties) settings.detail.USA = 3; // migrate the old US counties toggle
 delete settings.counties;
 
@@ -49,13 +51,23 @@ let saveTimer = null;
 function save() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
+    if (history) { settings.historySnap = history.snap; saveSettings(); }
     try { localStorage.setItem(STORE, JSON.stringify(state)); }
     catch { flash('Browser storage is full. Export your scenarios to keep them safe.', 6000); }
   }, 250);
 }
 function saveSettings() { localStorage.setItem(SETTINGS, JSON.stringify(settings)); }
 
-const sc = () => state.scenarios.find(s => s.id === state.current) || state.scenarios[0];
+const HIST_ID = '__history__';
+let history = null;      // the built-in real-world atlas, loaded from data/history/atlas.json (never saved)
+let flagIndex = { modern: {}, historic: {} };
+const sc = () => (state.current === HIST_ID && history) || state.scenarios.find(s => s.id === state.current) || state.scenarios[0];
+const readOnly = () => !!sc().builtin;
+function roBlock() {
+  if (!readOnly()) return false;
+  flash('Real-history maps are read-only. Click "Branch from this map" to make an editable copy.', 3500);
+  return true;
+}
 const snap = () => { const s = sc(); s.snap = Math.min(Math.max(0, s.snap | 0), s.snapshots.length - 1); return s.snapshots[s.snap]; };
 const nationById = id => sc().nations.find(n => n.id === id);
 
@@ -79,8 +91,8 @@ const svg = d3.select('#map');
 svg.append('style').text(MAP_CSS);
 const root = svg.append('g').attr('class', 'root');
 const L = {};
-['sphere', 'grat', 'prov', 'provb', 'cntyb', 'ctryb', 'coast', 'lakes', 'natb', 'labels', 'outline'].forEach(k => {
-  L[k] = (k === 'prov' || k === 'labels') ? root.append('g').attr('class', k) : root.append('path').attr('class', k);
+['sphere', 'grat', 'prov', 'flags', 'provb', 'cntyb', 'ctryb', 'coast', 'lakes', 'natb', 'refb', 'labels', 'outline'].forEach(k => {
+  L[k] = (k === 'prov' || k === 'labels' || k === 'flags') ? root.append('g').attr('class', k) : root.append('path').attr('class', k);
 });
 
 const zoom = d3.zoom()
@@ -149,6 +161,8 @@ function applyLayerVisibility() {
   L.natb.attr('display', settings.natb ? null : 'none');
   L.cntyb.attr('display', null);
   L.labels.attr('display', settings.labels ? null : 'none');
+  L.flags.attr('display', settings.flags ? null : 'none');
+  drawRef();
 }
 
 // Simplification can flip a tiny ring's direction, and d3 then fills the whole globe instead.
@@ -202,6 +216,7 @@ async function loadData() {
   repaintAll();
   flash(`${provFeatures.length.toLocaleString()} provinces loaded`, 2500);
   initDetail();
+  initHistory();
 }
 
 // ---------------------------------------------------------------- admin levels 3 and 4 (on demand)
@@ -270,6 +285,135 @@ function renderDetailList() {
       d.levels.map(l => `<option value="${l.level}"${cur === l.level ? ' selected' : ''}>${esc(l.label)} (${l.count.toLocaleString()})</option>`).join('') +
       '</select></label>';
   }).join('');
+}
+
+// ---------------------------------------------------------------- real-world history atlas
+async function initHistory() {
+  const getJSON = u => fetch(u).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  const [atlas, flags] = await Promise.all([getJSON('data/history/atlas.json'), getJSON('data/flags/index.json')]);
+  if (flags) {
+    flagIndex = flags;
+    $('flagList').innerHTML = [...Object.keys(flags.modern), ...Object.keys(flags.historic)].sort()
+      .map(n => `<option value="${esc(n)}">`).join('');
+  }
+  if (!atlas) { $('historyList').innerHTML = '<span class="muted">Real-history maps could not be loaded.</span>'; return; }
+  const nations = atlas.nations.map((n, i) => ({ id: 'h' + (i + 1), name: n.name, color: n.color, notes: n.parent ? `Part of, or ruled by: ${n.parent}` : '' }));
+  history = {
+    id: HIST_ID, builtin: true, name: 'Real-world history (built-in)',
+    pod: 'Real borders at milestone dates, snapped to modern provinces, so they are approximate. Turn on "True historical borders" under Map to compare.\n\nSources: historical-basemaps by A. Ourednik (GPL-3.0), Natural Earth, flags from Wikimedia Commons and flag-icons.',
+    nations,
+    snapshots: atlas.snapshots.map(sn => {
+      const assign = {};
+      sn.owners.forEach((o, i) => { if (o) assign[atlas.provIds[i]] = 'h' + o; });
+      const flags = {};
+      for (const k in sn.flags || {}) flags['h' + k] = sn.flags[k];
+      return { id: 'hs-' + sn.key, key: sn.key, ref: sn.source.startsWith('historical-basemaps') ? sn.key : null, year: sn.year, label: sn.label, notes: `${sn.notes}${sn.notes ? '\n\n' : ''}Source: ${sn.source}.`, assign, flags };
+    }),
+    snap: Math.min(settings.historySnap | 0, atlas.snapshots.length - 1),
+  };
+  if (state.current === HIST_ID) renderAll(); else renderScenario();
+}
+
+function renderHistoryList() {
+  if (!history) return;
+  const on = state.current === HIST_ID;
+  $('historyList').innerHTML = history.snapshots.map((x, i) =>
+    `<button data-i="${i}" class="${on && i === history.snap ? 'active' : ''}"><b>${x.year < 1000 ? 'AD ' + x.year : x.year}</b>${esc(x.label)}</button>`).join('');
+}
+$('historyList').onclick = e => {
+  const b = e.target.closest('button[data-i]');
+  if (!b || !history) return;
+  if (playTimer) $('playBtn').click();
+  history.snap = +b.dataset.i;
+  if (state.current !== HIST_ID) { state.current = HIST_ID; undoStack = []; redoStack = []; activeNation = null; }
+  renderAll();
+};
+
+// Copy the snapshot on screen (from any scenario) into a new editable scenario.
+$('branchBtn').onclick = () => {
+  const s = sc(), cur = snap();
+  const used = new Set(Object.values(cur.assign));
+  const remap = {};
+  const nations = s.nations.filter(n => used.has(n.id)).map(n => {
+    const id = uid(); remap[n.id] = id;
+    return { id, name: n.name, color: n.color, notes: n.notes || '', flag: (cur.flags && cur.flags[n.id]) || n.flag || '' };
+  });
+  const assign = {};
+  for (const [k, v] of Object.entries(cur.assign)) if (remap[v]) assign[k] = remap[v]; else if (v === '-') assign[k] = v;
+  const yr = cur.year < 1000 ? 'AD ' + cur.year : cur.year;
+  const ns = {
+    id: uid(), name: `What if… (from ${yr})`, nations,
+    pod: `Branched from ${s.builtin ? 'the real-world map' : '"' + s.name + '"'} of ${yr}${cur.label ? ' (' + cur.label + ')' : ''}. What changes?`,
+    snapshots: [{ id: uid(), year: cur.year, label: cur.label || '', notes: '', assign, ref: cur.ref }], snap: 0,
+  };
+  state.scenarios.push(ns); state.current = ns.id; undoStack = []; redoStack = []; activeNation = null;
+  renderAll();
+  flash(`New scenario with ${nations.length} nations. Paint away.`, 3500);
+  $('scenarioName').select();
+};
+
+// ---------------------------------------------------------------- flags + true-border overlay
+const flagOf = (n, sn) => (sn.flags && sn.flags[n.id]) || n.flag || '';
+const flagHref = f => (/^(data:|https?:|blob:)/.test(f) ? f : 'data/flags/' + f);
+function flagFromLabel(label) {
+  return flagIndex.modern[label] || flagIndex.historic[label] || '';
+}
+function labelFromFlag(f) {
+  if (!f) return '';
+  if (f.startsWith('data:')) return 'Uploaded image';
+  for (const [k, v] of Object.entries(flagIndex.modern)) if (v === f) return k;
+  for (const [k, v] of Object.entries(flagIndex.historic)) if (v === f) return k;
+  return f;
+}
+
+// One flag image per sizeable piece of territory, stretched to cover it and clipped to its shape.
+function drawFlags(piecesByNation) {
+  const g = L.flags.node();
+  g.textContent = '';
+  if (!settings.flags) return;
+  const sn = snap();
+  const NS = 'http://www.w3.org/2000/svg';
+  const defs = document.createElementNS(NS, 'defs');
+  g.appendChild(defs);
+  let k = 0;
+  for (const n of sc().nations) {
+    const f = flagOf(n, sn), pieces = piecesByNation.get(n.id);
+    if (!f || !pieces) continue;
+    const href = flagHref(f);
+    pieces.filter(p => p.area > 6).sort((a, b) => b.area - a.area).slice(0, 60).forEach(p => {
+      const id = 'fc' + (k++);
+      const cp = document.createElementNS(NS, 'clipPath');
+      cp.setAttribute('id', id);
+      const path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', p.d);
+      cp.appendChild(path);
+      defs.appendChild(cp);
+      const [[x0, y0], [x1, y1]] = p.bounds;
+      const img = document.createElementNS(NS, 'image');
+      img.setAttribute('href', href);
+      img.setAttribute('x', x0); img.setAttribute('y', y0);
+      img.setAttribute('width', Math.max(1, x1 - x0)); img.setAttribute('height', Math.max(1, y1 - y0));
+      img.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+      img.setAttribute('clip-path', `url(#${id})`);
+      g.appendChild(img);
+    });
+  }
+}
+
+const refCache = new Map();
+async function drawRef() {
+  const key = settings.ref && topo && snap().ref;
+  if (!key) { L.refb.attr('d', null); return; }
+  if (!refCache.has(key)) {
+    refCache.set(key, null);
+    try {
+      const t = await fetch(`data/history/borders/${key}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+      const o = t.objects.b;
+      fixWinding(t, o);
+      refCache.set(key, topojson.mesh(t, o)); // the source shapes overlap rather than share edges, so draw every outline
+    } catch { refCache.delete(key); flash('Could not load the historical border overlay.', 3000); return; }
+  }
+  if (settings.ref && snap().ref === key && refCache.get(key)) L.refb.attr('d', geoPath(refCache.get(key)));
 }
 
 // ---------------------------------------------------------------- painting
@@ -453,6 +597,7 @@ svg.on('pointerdown', e => {
     setTool('brush');
     return;
   }
+  if (roBlock()) return;
   if (tool !== 'erase' && !activeNation) { flash('Add or select a nation first, then paint.', 2500); return; }
   stroke = { snapId: snap().id, changes: new Map(), done: new Set(), prev: null };
   if (tool === 'brush' || tool === 'erase') applyBrushAt(e.clientX, e.clientY, f);
@@ -487,6 +632,7 @@ function showHover(e, f) {
 }
 
 function undo(fromStack, toStack, which) {
+  if (readOnly()) return;
   const s = fromStack.pop(); if (!s) return;
   const target = sc().snapshots.findIndex(x => x.id === s.snapId);
   if (target < 0) return undo(fromStack, toStack, which); // snapshot was deleted
@@ -548,16 +694,19 @@ function updateDerived() {
     for (const g of l.obj.geometries) { const o = own(g); if (o) add(s.m, o, g); }
     sources.push(s);
   }
-  const data = [];
+  const data = [], pieces = new Map();
   for (const n of sc().nations) {
     const polys = [];
     for (const s of sources) { const gs = s.m.get(n.id); if (gs) polys.push(...topojson.merge(s.t, gs).coordinates); }
     if (!polys.length) continue;
     let best = null, bestArea = 0;
+    const list = [];
     for (const poly of polys) {
       const p = { type: 'Polygon', coordinates: poly }, ar = geoPath.area(p);
       if (ar > bestArea) { bestArea = ar; best = p; }
+      if (settings.flags && ar > 6) list.push({ area: ar, d: geoPath(p), bounds: geoPath.bounds(p) });
     }
+    if (list.length) pieces.set(n.id, list);
     if (!best || bestArea < 4) continue;
     const [[x0, y0], [x1, y1]] = geoPath.bounds(best);
     const [cx, cy] = geoPath.centroid(best);
@@ -570,6 +719,8 @@ function updateDerived() {
     .attr('font-size', d => d.size.toFixed(1))
     .attr('stroke-width', d => (d.size / 6).toFixed(2))
     .text(d => d.name);
+  drawFlags(pieces);
+  drawRef();
 }
 
 // ---------------------------------------------------------------- sidebar rendering
@@ -580,10 +731,17 @@ function renderAll() {
   save();
 }
 function renderScenario() {
-  const s = sc();
-  $('scenarioSelect').innerHTML = state.scenarios.map(x => `<option value="${x.id}"${x.id === s.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
+  const s = sc(), ro = readOnly();
+  $('scenarioSelect').innerHTML = (history ? `<option value="${HIST_ID}"${ro ? ' selected' : ''}>${esc(history.name)}</option>` : '') +
+    state.scenarios.map(x => `<option value="${x.id}"${x.id === s.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
   $('scenarioName').value = s.name;
   $('scenarioPod').value = s.pod || '';
+  for (const id of ['scenarioName', 'scenarioPod', 'snapYear', 'snapLabel', 'snapNotes', 'neName', 'neNotes', 'neFlag'])
+    $(id).readOnly = ro;
+  for (const id of ['delScenario', 'addSnap', 'addNation', 'nationName', 'nationColor', 'neColor', 'neDelete', 'neFlagUpload'])
+    $(id).disabled = ro;
+  $('dupScenario').textContent = ro ? 'Branch' : 'Copy';
+  renderHistoryList();
 }
 function renderTimeline() {
   const s = sc(), cur = snap();
@@ -593,24 +751,35 @@ function renderTimeline() {
   $('snapYear').value = cur.year;
   $('snapLabel').value = cur.label || '';
   $('snapNotes').value = cur.notes || '';
-  $('delSnap').disabled = s.snapshots.length < 2;
+  $('delSnap').disabled = s.snapshots.length < 2 || readOnly();
   $('playBtn').disabled = s.snapshots.length < 2;
   const n = s.snapshots.length;
-  const ticks = n > 1 && n <= 12 ? s.snapshots.map((x, i) => `<span style="left:${(i / (n - 1)) * 100}%">${esc(x.year)}</span>`).join('') : `<span style="left:50%">${n} snapshot${n > 1 ? 's' : ''}</span>`;
+  const yr = y => (y < 1000 && y > 0 ? 'AD ' + y : y);
+  const ticks = n > 1 && n <= 12
+    ? s.snapshots.map((x, i) => `<span style="left:${(i / (n - 1)) * 100}%">${esc(x.year)}</span>`).join('')
+    : n > 12 ? `<span style="left:0;transform:none">${esc(yr(s.snapshots[0].year))}</span><span style="left:50%">${esc(yr(cur.year))}</span><span style="left:100%;transform:translateX(-100%)">${esc(yr(s.snapshots[n - 1].year))}</span>`
+    : `<span style="left:50%">1 snapshot</span>`;
   $('snapTicks').innerHTML = ticks;
 }
 function counts() {
   const c = {}; for (const v of Object.values(snap().assign)) if (v !== '-') c[v] = (c[v] || 0) + 1; return c;
 }
 function renderNations() {
-  const s = sc(), c = counts();
+  const s = sc(), c = counts(), sn = snap(), ro = readOnly();
   if (activeNation && !nationById(activeNation)) activeNation = null;
-  $('nationList').innerHTML = s.nations.length ? s.nations.map(n => `
+  // The built-in atlas has ~1000 nations over all eras: list only the ones on this map, biggest first.
+  const list = ro ? s.nations.filter(n => c[n.id]).sort((a, b) => c[b.id] - c[a.id]) : s.nations;
+  $('nationList').innerHTML = (ro ? `<div class="ro-note">${list.length} states on this map. Read-only: branch it to edit.</div>` : '') +
+    (list.length ? list.map(n => {
+      const f = flagOf(n, sn);
+      return `
     <div class="nation${n.id === activeNation ? ' active' : ''}" data-id="${n.id}">
       <span class="sw" style="background:${esc(n.color)}"></span>
+      ${f ? `<img class="fl" src="${esc(flagHref(f))}" alt="" loading="lazy">` : ''}
       <span class="nm">${esc(n.name)}</span>
       <span class="cnt">${c[n.id] || 0}</span>
-    </div>`).join('') : '<div class="empty">No nations yet. Add one below, then paint it onto the map.</div>';
+    </div>`;
+    }).join('') : '<div class="empty">No nations yet. Add one below, then paint it onto the map.</div>');
 
   const n = activeNation && nationById(activeNation);
   $('nationEdit').hidden = !n;
@@ -618,10 +787,14 @@ function renderNations() {
     if (document.activeElement !== $('neName')) $('neName').value = n.name;
     $('neColor').value = n.color;
     if (document.activeElement !== $('neNotes')) $('neNotes').value = n.notes || '';
+    const f = flagOf(n, sn);
+    if (document.activeElement !== $('neFlag')) $('neFlag').value = labelFromFlag(f);
+    $('neFlagImg').hidden = !f;
+    if (f) $('neFlagImg').src = flagHref(f);
     const inSnaps = s.snapshots.filter(x => Object.values(x.assign).includes(n.id)).length;
     $('neStats').textContent = `${c[n.id] || 0} provinces here · in ${inSnaps}/${s.snapshots.length} snapshots`;
   }
-  $('activeChip').innerHTML = tool === 'erase' ? 'Erasing'
+  $('activeChip').innerHTML = ro ? 'Real-history map (read-only)' : tool === 'erase' ? 'Erasing'
     : n ? `Painting <span class="sw" style="background:${esc(n.color)}"></span> ${esc(n.name)}` : 'No nation selected';
 }
 function selectNation(id) { activeNation = id; if (tool === 'erase') setTool('brush'); renderNations(); }
@@ -634,32 +807,37 @@ function setTool(t) {
 }
 
 // ---------------------------------------------------------------- sidebar events
-$('scenarioSelect').onchange = e => { state.current = e.target.value; undoStack = []; redoStack = []; renderAll(); };
+$('scenarioSelect').onchange = e => { if (playTimer) $('playBtn').click(); state.current = e.target.value; undoStack = []; redoStack = []; activeNation = null; renderAll(); };
 $('newScenario').onclick = () => { const s = newScenario(); state.scenarios.push(s); state.current = s.id; renderAll(); $('scenarioName').select(); };
-$('dupScenario').onclick = () => { const s = structuredClone(sc()); s.id = uid(); s.name += ' (copy)'; state.scenarios.push(s); state.current = s.id; renderAll(); };
+$('dupScenario').onclick = () => {
+  if (readOnly()) return $('branchBtn').click(); const s = structuredClone(sc()); s.id = uid(); s.name += ' (copy)'; state.scenarios.push(s); state.current = s.id; renderAll(); };
 $('delScenario').onclick = () => {
+  if (roBlock()) return;
   if (!confirm(`Delete the scenario "${sc().name}"? This can't be undone (export it first if unsure).`)) return;
   state.scenarios = state.scenarios.filter(s => s.id !== state.current);
   if (!state.scenarios.length) state.scenarios.push(newScenario('My first timeline'));
   state.current = state.scenarios[0].id; undoStack = []; redoStack = []; renderAll();
 };
-$('scenarioName').oninput = e => { sc().name = e.target.value; const o = $('scenarioSelect').selectedOptions[0]; if (o) o.textContent = e.target.value; save(); };
-$('scenarioPod').oninput = e => { sc().pod = e.target.value; save(); };
+$('scenarioName').oninput = e => { if (readOnly()) return; sc().name = e.target.value; const o = $('scenarioSelect').selectedOptions[0]; if (o) o.textContent = e.target.value; save(); };
+$('scenarioPod').oninput = e => { if (readOnly()) return; sc().pod = e.target.value; save(); };
 
-$('snapSlider').oninput = e => { sc().snap = +e.target.value; renderTimeline(); renderNations(); repaintAll(); save(); };
+$('snapSlider').oninput = e => { sc().snap = +e.target.value; renderTimeline(); renderNations(); repaintAll(); renderHistoryList(); save(); };
 $('snapYear').onchange = e => {
+  if (roBlock()) return renderTimeline();
   const s = sc(), cur = snap(); cur.year = +e.target.value || 0;
   s.snapshots.sort((a, b) => a.year - b.year); s.snap = s.snapshots.indexOf(cur); renderTimeline(); save();
 };
-$('snapLabel').oninput = e => { snap().label = e.target.value; save(); };
-$('snapNotes').oninput = e => { snap().notes = e.target.value; save(); };
+$('snapLabel').oninput = e => { if (readOnly()) return; snap().label = e.target.value; save(); };
+$('snapNotes').oninput = e => { if (readOnly()) return; snap().notes = e.target.value; save(); };
 $('addSnap').onclick = () => {
+  if (roBlock()) return;
   const s = sc(), cur = snap();
   const ns = { id: uid(), year: (cur.year | 0) + 10, label: '', notes: '', assign: { ...cur.assign } };
   s.snapshots.push(ns); s.snapshots.sort((a, b) => a.year - b.year); s.snap = s.snapshots.indexOf(ns);
   renderAll(); $('snapLabel').focus();
 };
 $('delSnap').onclick = () => {
+  if (roBlock()) return;
   const s = sc(); if (s.snapshots.length < 2) return;
   if (!confirm(`Delete the ${snap().year} snapshot?`)) return;
   s.snapshots.splice(s.snap, 1); s.snap = Math.max(0, s.snap - 1); renderAll();
@@ -672,7 +850,7 @@ $('playBtn').onclick = () => {
   playTimer = setInterval(() => {
     const s = sc();
     if (s.snap >= s.snapshots.length - 1) { $('playBtn').click(); return; }
-    s.snap++; renderTimeline(); renderNations(); repaintAll();
+    s.snap++; renderTimeline(); renderNations(); repaintAll(); renderHistoryList();
   }, 1400);
 };
 
@@ -681,6 +859,7 @@ function nextColor() {
   return PALETTE.find(c => !used.has(c)) || '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0');
 }
 $('addNation').onclick = () => {
+  if (roBlock()) return;
   const name = $('nationName').value.trim();
   if (!name) { $('nationName').focus(); return; }
   const n = { id: uid(), name, color: $('nationColor').value, notes: '' };
@@ -690,10 +869,31 @@ $('addNation').onclick = () => {
 };
 $('nationName').onkeydown = e => { if (e.key === 'Enter') $('addNation').click(); };
 $('nationList').onclick = e => { const row = e.target.closest('.nation'); if (row) selectNation(row.dataset.id); };
-$('neName').oninput = e => { const n = nationById(activeNation); if (!n) return; n.name = e.target.value; renderNations(); updateDerived(); save(); };
-$('neColor').oninput = e => { const n = nationById(activeNation); if (!n) return; n.color = e.target.value; renderNations(); repaintAll(); save(); };
-$('neNotes').oninput = e => { const n = nationById(activeNation); if (n) { n.notes = e.target.value; save(); } };
+$('neName').oninput = e => { if (readOnly()) return; const n = nationById(activeNation); if (!n) return; n.name = e.target.value; renderNations(); updateDerived(); save(); };
+$('neColor').oninput = e => { if (readOnly()) return; const n = nationById(activeNation); if (!n) return; n.color = e.target.value; renderNations(); repaintAll(); save(); };
+$('neNotes').oninput = e => { if (readOnly()) return; const n = nationById(activeNation); if (n) { n.notes = e.target.value; save(); } };
+function setNationFlag(f) {
+  const n = nationById(activeNation); if (!n || roBlock()) return;
+  n.flag = f;
+  renderNations(); updateDerived(); save();
+}
+$('neFlag').onchange = e => {
+  const v = e.target.value.trim();
+  if (!v) return setNationFlag('');
+  const f = flagFromLabel(v);
+  if (f) setNationFlag(f); else { flash('No flag by that name. Pick one from the list, or upload an image.', 3000); renderNations(); }
+};
+$('neFlagUpload').onclick = () => { if (!roBlock()) $('neFlagFile').click(); };
+$('neFlagFile').onchange = e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  if (file.size > 300 * 1024) { flash('That image is over 300 KB. Use a smaller one so your browser storage does not fill up.', 4000); return; }
+  const r = new FileReader();
+  r.onload = () => setNationFlag(r.result);
+  r.readAsDataURL(file);
+};
 $('neDelete').onclick = () => {
+  if (roBlock()) return;
   const n = nationById(activeNation); if (!n) return;
   if (!confirm(`Delete ${n.name} from every snapshot of this scenario?`)) return;
   const s = sc(); s.nations = s.nations.filter(x => x.id !== n.id);
@@ -712,9 +912,13 @@ setBrushSize(settings.brushSize);
 $('projSelect').value = settings.projection;
 $('projSelect').onchange = e => { settings.projection = e.target.value; saveSettings(); svg.call(zoom.transform, d3.zoomIdentity); if (topo) layout(); };
 $('detailList').onchange = e => { const s = e.target.closest('select'); if (s) setLevel(s.dataset.a3, +s.value); };
-[['optLabels', 'labels'], ['optProv', 'prov'], ['optCountries', 'countries'], ['optNationBorders', 'natb'], ['optGrat', 'grat']].forEach(([el, key]) => {
+[['optFlags', 'flags'], ['optRef', 'ref'], ['optLabels', 'labels'], ['optProv', 'prov'], ['optCountries', 'countries'], ['optNationBorders', 'natb'], ['optGrat', 'grat']].forEach(([el, key]) => {
   $(el).checked = settings[key];
-  $(el).onchange = e => { settings[key] = e.target.checked; saveSettings(); applyLayerVisibility(); };
+  $(el).onchange = e => {
+    settings[key] = e.target.checked; saveSettings(); applyLayerVisibility();
+    if (key === 'flags') updateDerived();
+    if (key === 'ref' && settings.ref && !snap().ref) flash('No true-border overlay for this map. It exists for real-history maps taken straight from the source data, and scenarios branched from them.', 4000);
+  };
 });
 
 // keyboard
@@ -760,26 +964,42 @@ $('importFile').onchange = async e => {
   } catch (err) { alert('Import failed: ' + err.message); }
 };
 
-function exportSvgString() {
+// Flag images must be embedded as data URLs, or they vanish when the SVG is drawn into a PNG.
+const dataUrlCache = new Map();
+async function toDataUrl(href) {
+  if (href.startsWith('data:')) return href;
+  if (!dataUrlCache.has(href)) {
+    dataUrlCache.set(href, fetch(href).then(r => r.blob()).then(b => new Promise(res => {
+      const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b);
+    })).catch(() => href));
+  }
+  return dataUrlCache.get(href);
+}
+async function exportSvgString() {
   const clone = svg.node().cloneNode(true);
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   clone.setAttribute('width', W); clone.setAttribute('height', H);
   clone.querySelector('g.root').removeAttribute('transform');
+  for (const img of clone.querySelectorAll('image')) img.setAttribute('href', await toDataUrl(img.getAttribute('href')));
   // title block
   const cur = snap();
   const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
   t.setAttribute('x', 24); t.setAttribute('y', H - 24);
   t.setAttribute('style', "font:bold 28px Georgia,serif;fill:#111;stroke:#fff;stroke-width:5px;paint-order:stroke");
-  t.textContent = `${sc().name} — ${cur.year}${cur.label ? ', ' + cur.label : ''}`;
+  t.textContent = `${readOnly() ? 'The world' : sc().name} — ${cur.year}${cur.label ? ', ' + cur.label : ''}`;
   clone.appendChild(t);
   return new XMLSerializer().serializeToString(clone);
 }
-$('svgBtn').onclick = () => download(new Blob([exportSvgString()], { type: 'image/svg+xml' }), fileBase() + '.svg');
-$('pngBtn').onclick = () => {
+$('svgBtn').onclick = async () => {
+  flash('Preparing SVG…', 0);
+  download(new Blob([await exportSvgString()], { type: 'image/svg+xml' }), fileBase() + '.svg');
+  flash('SVG saved', 2000);
+};
+$('pngBtn').onclick = async () => {
   flash('Rendering PNG…', 0);
   const scale = 2;
   const img = new Image();
-  const url = URL.createObjectURL(new Blob([exportSvgString()], { type: 'image/svg+xml' }));
+  const url = URL.createObjectURL(new Blob([await exportSvgString()], { type: 'image/svg+xml' }));
   img.onload = () => {
     const c = document.createElement('canvas'); c.width = W * scale; c.height = H * scale;
     const ctx = c.getContext('2d');

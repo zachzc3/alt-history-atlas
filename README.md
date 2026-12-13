@@ -11,6 +11,9 @@ A browser map editor for alternate-history scenarios. Paint real-world provinces
 - **Painting tools**: adjustable-size round brush and eraser (`1` to `80px` in screen space, so zooming in makes it finer), District/Province/Country/Continent fills, Hand pan tool, picker, and undo/redo.
 - **Nations**: name, colour and lore notes. Labels are placed and sized on the map automatically, with bold borders between nations.
 - **Timeline**: dated snapshots, each its own map with a label and notes. "Next snapshot" copies the current map so you can edit the next era. A play button steps through them.
+- **Real history**: 21 built-in world maps, from AD 1 through 1279, 1492, every turn of the century, Westphalia (1648), 1783, the Congress of Vienna (1815), 1861, 1870, 1880, 1914, post-Versailles (1920), 1939, 1945, 1960 and 1989 to the present. They play as one timeline. **Branch from this map** copies any of them into an editable scenario.
+- **Flag maps**: turn on *Flag map* to fill every nation with its flag, clipped to its territory. The real-history maps use period flags (34-star US flag in 1861, Imperial German flag in 1914, colonies under their empire's flag). In your own scenarios, pick a flag per nation or upload one.
+- **True historical borders**: an optional red dashed overlay of the real borders, to compare with the province-snapped version.
 - **Scenarios**: as many as you like, each with point-of-divergence notes. You can duplicate a scenario to branch it.
 - **Saving**: autosaves in your browser. Export or import scenarios as JSON, and export maps as PNG or SVG.
 
@@ -43,6 +46,10 @@ Push the repo, then go to Settings → Pages → Deploy from branch → `main` /
 ## Detail data (levels 3-4)
 
 data/admin/ is built from [geoBoundaries](https://www.geoboundaries.org) (CC BY 4.0): run python tools/fetch_admin.py then python tools/build_admin.py (needs shapely and topojson). Edit CFG in the script to add countries or change merge caps. Unit ids can change if the data is rebuilt.
+
+## Real-history data
+
+`data/history/` is built by `tools/build_history.py` from [historical-basemaps](https://github.com/aourednik/historical-basemaps) by Aleš Ouředník (GPL-3.0). Each province goes to the state covering most of it, so borders follow modern province lines and are approximate. The source has its own errors; obvious ones are fixed in `FIXES`, and 1861, 1939, 1989 and 2000 are derived from neighbouring years with rules in the script. `tools/fetch_flags.py` then downloads flags to `data/flags/`: historical ones from Wikimedia Commons (public domain), modern ones from [flag-icons](https://github.com/lipis/flag-icons) (MIT). Add or correct period flags in its `HISTORIC` table.
 
 ## Map data
 
