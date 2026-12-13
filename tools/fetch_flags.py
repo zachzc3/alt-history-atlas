@@ -79,6 +79,15 @@ HISTORIC = {
     'Union of South Africa': [(1928, 1961, 'Flag of South Africa (1928–1982).svg')],
     'Dominion of Newfoundland': [(1907, 1949, 'Flag of Newfoundland (1904–1949).svg')],
     'Pacific Islands Trust (US)': [(1947, 1994, 'iso:us')],
+    'NATO': [(1949, 2100, 'Flag of NATO.svg')],
+    "People's Republic of China": [(1949, 2100, 'iso:cn')],
+    'Republic of China': [(1928, 2100, 'Flag of the Republic of China.svg')],
+    'North Korea': [(1948, 2100, 'iso:kp')], 'South Korea': [(1948, 2100, 'iso:kr')],
+    'North Vietnam': [(1955, 1976, 'Flag of North Vietnam (1955–1976).svg')],
+    'South Vietnam': [(1955, 1975, 'Flag of South Vietnam.svg')],
+    'Japan (US occupation)': [(1945, 1952, 'iso:jp')],
+    'Byzantine Empire': [(1000, 1453, 'Byzantine imperial flag, 14th century.svg')],
+    'Congo-L\u00e9opoldville': [(1960, 1963, 'iso:cd')], 'Congo-Brazzaville': [(1959, 1970, 'iso:cg')],
 }
 
 # ------------------------------------------------------------------ modern flags by name

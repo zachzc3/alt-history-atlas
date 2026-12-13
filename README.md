@@ -11,7 +11,7 @@ A browser map editor for alternate-history scenarios. Paint real-world provinces
 - **Painting tools**: adjustable-size round brush and eraser (`1` to `80px` in screen space, so zooming in makes it finer), District/Province/Country/Continent fills, Hand pan tool, picker, and undo/redo.
 - **Nations**: name, colour and lore notes. Labels are placed and sized on the map automatically, with bold borders between nations.
 - **Timeline**: dated snapshots, each its own map with a label and notes. "Next snapshot" copies the current map so you can edit the next era. A play button steps through them.
-- **Real history**: 21 built-in world maps, from AD 1 through 1279, 1492, every turn of the century, Westphalia (1648), 1783, the Congress of Vienna (1815), 1861, 1870, 1880, 1914, post-Versailles (1920), 1939, 1945, 1960 and 1989 to the present. They play as one timeline. **Branch from this map** copies any of them into an editable scenario.
+- **Real history**: 33 built-in world maps: AD 1, 500, 800 (Charlemagne), 1066 (Norman Conquest), 1279, 1492, 1530 (Charles V), every turn of the century, Westphalia (1648), Utrecht (1715), 1783, the Congress of Vienna (1815), 1861, 1870, the Congress of Berlin (1878), 1880, 1914, post-Versailles (1920), 1930, 1939, 1945, the Cold War (1949, the 1962 Cuban Missile Crisis, 1980, plus a 1980 map of the alliance blocs), 1960, 1989 and today. They play as one timeline. **Branch from this map** copies any of them into an editable scenario.
 - **Flag maps**: turn on *Flag map* to fill every nation with its flag, clipped to its territory. The real-history maps use period flags (34-star US flag in 1861, Imperial German flag in 1914, colonies under their empire's flag). In your own scenarios, pick a flag per nation or upload one.
 - **True historical borders**: an optional red dashed overlay of the real borders, to compare with the province-snapped version.
 - **Scenarios**: as many as you like, each with point-of-divergence notes. You can duplicate a scenario to branch it.
@@ -49,7 +49,7 @@ data/admin/ is built from [geoBoundaries](https://www.geoboundaries.org) (CC BY 
 
 ## Real-history data
 
-`data/history/` is built by `tools/build_history.py` from [historical-basemaps](https://github.com/aourednik/historical-basemaps) by Aleš Ouředník (GPL-3.0). Each province goes to the state covering most of it, so borders follow modern province lines and are approximate. The source has its own errors; obvious ones are fixed in `FIXES`, and 1861, 1939, 1989 and 2000 are derived from neighbouring years with rules in the script. `tools/fetch_flags.py` then downloads flags to `data/flags/`: historical ones from Wikimedia Commons (public domain), modern ones from [flag-icons](https://github.com/lipis/flag-icons) (MIT). Add or correct period flags in its `HISTORIC` table.
+`data/history/` is built by `tools/build_history.py` from [historical-basemaps](https://github.com/aourednik/historical-basemaps) by Aleš Ouředník (GPL-3.0). Each province goes to the state covering most of it, so borders follow modern province lines and are approximate. The source has its own errors; obvious ones are fixed in `FIXES`, and 1861, 1939, 1949, 1962, 1980, 1989 and 2000 are derived from neighbouring years with rules in the script. `tools/fetch_flags.py` then downloads flags to `data/flags/`: historical ones from Wikimedia Commons (public domain), modern ones from [flag-icons](https://github.com/lipis/flag-icons) (MIT). Add or correct period flags in its `HISTORIC` table.
 
 ## Map data
 

@@ -25,24 +25,35 @@ os.makedirs(os.path.join(OUT, 'borders'), exist_ok=True)
 # key, year shown, source file (None = derived), label, notes
 MILESTONES = [
     ('ad1', 1, 'bc1', 'Rome under Augustus', 'The Roman Empire, Han China and the Parthians divide much of the known world.'),
+    ('500', 500, '500', 'After the fall of Rome', 'Germanic kingdoms replace the Western Empire; the Eastern Roman Empire endures.'),
+    ('800', 800, '800', 'Charlemagne crowned emperor', 'The Frankish empire, the Abbasid Caliphate and Tang China.'),
+    ('1066', 1066, '1100', 'Norman Conquest', 'William of Normandy takes England. Map from 1100 data, a generation later: England is already Norman, and the First Crusade has just reached the Levant.'),
     ('1279', 1279, '1279', 'The Mongol Empire', 'The Mongol khanates at their greatest extent, the year the Song dynasty falls.'),
     ('1492', 1492, '1492', 'Columbus reaches the Americas', 'The fall of Granada and the first Spanish voyage west.'),
     ('1500', 1500, '1500', 'Turn of the 16th century', ''),
+    ('1530', 1530, '1530', 'Empire of Charles V', 'Habsburg power at its height: Spain, the Low Countries, Italy, the Holy Roman Empire and the new conquests in the Americas.'),
     ('1600', 1600, '1600', 'Turn of the 17th century', ''),
     ('1650', 1648, '1650', 'Peace of Westphalia', 'The Holy Roman Empire and Europe after the Thirty Years\' War (map from 1650 data).'),
     ('1700', 1700, '1700', 'Turn of the 18th century', ''),
+    ('1715', 1715, '1715', 'Peace of Utrecht', 'The War of the Spanish Succession ends; a Bourbon keeps Spain, Britain gains Gibraltar.'),
     ('1783', 1783, '1783', 'Treaty of Paris', 'Britain recognises the independence of the United States.'),
     ('1800', 1800, '1800', 'Turn of the 19th century', 'Napoleonic France on the rise.'),
     ('1815', 1815, '1815', 'Congress of Vienna', 'Post-Napoleonic Europe: the German Confederation and the restored monarchies.'),
     ('1861', 1861, None, 'American Civil War begins', 'Derived from the 1871 map: the Confederacy, a divided Germany and Italy before Venetia and Rome. Approximate.'),
     ('1871', 1870, '1871', 'North German Confederation', 'Prussia leads the north; Bavaria, Württemberg and Baden are still separate (map from 1871 data, before unification).'),
+    ('1878', 1878, '1878', 'Congress of Berlin', 'The Great Powers redraw the Balkans after the Russo-Turkish War: Serbia, Montenegro and Romania become independent.'),
     ('1880', 1880, '1880', 'After German unification', 'The German Empire, proclaimed at Versailles in 1871.'),
     ('1900', 1900, '1900', 'Turn of the 20th century', 'High imperialism: Africa almost entirely partitioned.'),
     ('1914', 1914, '1914', 'Eve of World War I', ''),
     ('1920', 1920, '1920', 'Post-Versailles', 'Europe after the Treaties of Versailles, Saint-Germain and Trianon.'),
+    ('1930', 1930, '1930', 'The interwar years', 'The Great Depression begins; the colonial empires reach their largest extent.'),
     ('1939', 1939, None, 'Eve of World War II', 'Derived from the 1938 map: Germany after the Anschluss, Sudetenland and Bohemia-Moravia; Italy holds Albania. Approximate.'),
     ('1945', 1945, '1945', 'End of World War II', 'Allied occupation zones in Germany, Austria, Korea and Japan.'),
-    ('1960', 1960, '1960', 'Year of Africa', 'Seventeen African states gain independence.'),
+    ('1949', 1949, None, 'Cold War: the Iron Curtain', 'NATO is founded, Germany splits in two, and the Communists win the Chinese Civil War. Derived from the 1945 map. Approximate.'),
+    ('1960', 1960, '1960', 'Year of Africa', 'Seventeen African states gain independence. Colonies the source wrongly shows as independent are corrected.'),
+    ('1962', 1962, None, 'Cold War: Cuban Missile Crisis', 'October 1962. Algeria, Jamaica, Uganda, Rwanda and Burundi have just become independent. Derived from the 1960 map. Approximate.'),
+    ('1980', 1980, None, 'Cold War at its height', 'The Soviet war in Afghanistan, two Germanys, a divided Yemen. Derived from present-day borders. Approximate.'),
+    ('cw1980', 1980, None, 'Cold War alliances (1980)', 'Blocs rather than states: NATO, the Warsaw Pact, other communist states, Western treaty allies (Rio Pact, ANZUS, Japan, South Korea, Taiwan, Pakistan, Philippines, Thailand) and the non-aligned world.'),
     ('1989', 1989, None, 'Before the fall of the Berlin Wall', 'The Cold War world: two Germanys, the USSR, Yugoslavia and Czechoslovakia.'),
     ('2000', 2000, None, 'Turn of the 21st century', ''),
     ('now', 2026, None, 'Present day', 'Current borders (Natural Earth).'),
@@ -53,6 +64,7 @@ RENAME = {
     'United Kingdom of Great Britain and Ireland': 'United Kingdom', 'UK': 'United Kingdom', 'Great Britain': 'United Kingdom',
     'Russia': 'Russian Empire', 'French Indochina': 'French Indo-China', 'Netherlands Indies': 'Dutch East Indies',
     'Algeria (FR)': 'Algeria (France)', 'Gold Coast (GB)': 'Gold Coast', 'Habsburg Austria': 'Austrian Empire',
+    "Korea, Democratic People's Republic of": 'North Korea', 'Korea, Republic of': 'South Korea', 'Gambia, The': 'Gambia',
     'Kingdom of Italy': 'Italy', 'Austro-Hungarian Empire': 'Austria-Hungary', 'Austria Hungary': 'Austria-Hungary', 'East Prussia': 'Germany', 'Libya (IT)': 'Libya (Italy)', 'Cyraneica (UK Lybia)': 'Cyrenaica (UK)',
     'Tripolitana (UK Lybia)': 'Tripolitania (UK)', 'Fezzan (Frech Lybia)': 'Fezzan (France)', 'USA': 'United States', 'United States of America': 'United States',
 }
@@ -67,6 +79,10 @@ NOT_A_PARENT = {'3', '(Russian and Japanese claim)', 'Andean hunter-gatherers', 
 
 # ------------------------------------------------------------------ colours
 BASE_COLORS = {
+    'NATO': '#2b5aa8', 'Warsaw Pact': '#c0392b', 'Other communist states': '#e8806e',
+    'Western treaty allies': '#8fb4e3', 'Non-aligned or neutral': '#d9d2b6',
+    "People's Republic of China": '#d64541', 'Republic of China': '#3a6fb0', 'North Korea': '#b03a48', 'South Korea': '#5d8fd6',
+    'North Vietnam': '#c0392b', 'South Vietnam': '#e6c229', 'Byzantine Empire': '#7d3c98', 'Eastern Roman Empire': '#7d3c98',
     'United Kingdom': '#e07a8a', 'England': '#e07a8a', 'British East India Company': '#e07a8a',
     'France': '#2f5aa8', 'Spain': '#e3b53b', 'Spanish Habsburg': '#e3b53b', 'Portugal': '#2f8f5b',
     'Netherlands': '#f08a24', 'Belgium': '#b8952a', 'Denmark': '#b03a2e', 'Denmark-Norway': '#b03a2e',
@@ -256,8 +272,105 @@ def derive_1939(b1938):
     ])
 
 
+def colonies(owners, table):
+    """table: list of (province indices, owner name)."""
+    return apply(owners, table)
+
+
+def lat(i):
+    return provs[i]['g'].centroid.y
+
+
+ZANZIBAR = lambda: named('TZA', 'Zanzibar North', 'Zanzibar South and Central', 'Zanzibar West', 'Kaskazini-Pemba', 'Kusini-Pemba',
+                         'Kaskazini-Unguja', 'Kusini-Unguja', 'Mjini-Magharibi')
+TANGANYIKA = lambda: [i for i in a3in('TZA') if i not in ZANZIBAR()]
+ADEN = lambda: named('YEM', 'Abyan', 'Al Mahrah', 'Hadramawt', 'Lahij', 'Shabwah', '`Adan', "Al Dali'")
+WEST_PAPUA = lambda: named('IDN', 'Papua', 'Papua Barat', 'Irian Jaya Barat')
+
+
+def end_1960(b):
+    """Colonies at the end of 1960 that the source shows as independent, plus a divided Vietnam."""
+    out = colonies(b, [
+        (a3in('KEN'), 'Kenya (UK)'), (a3in('UGA'), 'Uganda (UK)'), (TANGANYIKA(), 'Tanganyika (UK)'), (ZANZIBAR(), 'Zanzibar (UK)'),
+        (a3in('ZMB', 'MWI', 'ZWE'), 'Rhodesia and Nyasaland (UK)'), (a3in('BWA'), 'Bechuanaland (UK)'), (a3in('LSO'), 'Basutoland (UK)'),
+        (a3in('SWZ'), 'Swaziland (UK)'), (a3in('NAM'), 'South West Africa (South Africa)'), (a3in('AGO'), 'Angola (Portugal)'),
+        (a3in('MOZ'), 'Mozambique (Portugal)'), (a3in('GNB'), 'Portuguese Guinea (Portugal)'), (a3in('DJI'), 'French Somaliland (France)'),
+        (a3in('ERI'), 'Ethiopia'), (a3in('SLE'), 'Sierra Leone (UK)'), (a3in('GMB'), 'Gambia (UK)'), (a3in('RWA', 'BDI'), 'Ruanda-Urundi (Belgium)'),
+        (a3in('DZA'), 'Algeria (France)'), (a3in('JAM'), 'Jamaica (UK)'), (a3in('TTO'), 'Trinidad and Tobago (UK)'),
+        (a3in('GUY'), 'British Guiana (UK)'), (a3in('SUR'), 'Suriname (Netherlands)'), (a3in('BHS'), 'Bahamas (UK)'),
+        (a3in('BLZ'), 'British Honduras (UK)'), (a3in('BRN'), 'Brunei (UK)'), (a3in('PNG'), 'Papua New Guinea (Australia)'),
+        (a3in('FJI'), 'Fiji (UK)'), (a3in('KWT'), 'Kuwait (UK)'), (a3in('ARE'), 'Trucial States (UK)'), (a3in('QAT'), 'Qatar (UK)'),
+        (a3in('BHR'), 'Bahrain (UK)'), (ADEN(), 'Aden (UK)'), (a3in('SGP'), 'Singapore (UK)'), (a3in('MLT'), 'Malta (UK)'),
+        (a3in('WSM'), 'Western Samoa (New Zealand)'), (a3in('TLS'), 'Portuguese Timor (Portugal)'),
+        (WEST_PAPUA(), 'Netherlands New Guinea (Netherlands)'), (named('IND', 'Goa'), 'Portuguese India (Portugal)'),
+        (a3in('MUS'), 'Mauritius (UK)'), (a3in('SYC'), 'Seychelles (UK)'), (a3in('COM'), 'Comoros (France)'), (a3in('MDV'), 'Maldives (UK)'),
+        (a3in('GRL'), 'Denmark'), (a3in('COD'), 'Congo-L\u00e9opoldville'), (a3in('COG'), 'Congo-Brazzaville'),
+        ([i for i, o in enumerate(b) if o == 'China'], "People's Republic of China"), (a3in('TWN'), 'Republic of China'),
+        (a3in('HKG'), 'Hong Kong (UK)'), (a3in('MAC'), 'Macau (Portugal)'), (a3in('PRK'), 'North Korea'), (a3in('KOR'), 'South Korea'),
+    ])
+    vn = a3in('VNM')
+    return apply(out, [([i for i in vn if lat(i) >= 17], 'North Vietnam'), ([i for i in vn if lat(i) < 17], 'South Vietnam')])
+
+
+def derive_1962(b1960):
+    nm = dict(zip(range(len(provs)), now))
+    out = end_1960(b1960)
+    for idx in (a3in('SLE', 'KWT', 'DZA', 'RWA', 'BDI', 'JAM', 'TTO', 'UGA', 'WSM'), named('IND', 'Goa')):
+        for i in idx:
+            out[i] = nm[i]
+    return apply(out, [(TANGANYIKA(), 'Tanganyika'), (WEST_PAPUA(), 'West New Guinea (UN)')])
+
+
+def derive_1949(b1945):
+    by_owner = lambda *names: [i for i, o in enumerate(b1945) if o in names]
+    return apply(b1945, [
+        (by_owner('Germany (USA)', 'Germany (UK)', 'Germany (France)'), 'West Germany'), (by_owner('Germany (Soviet)'), 'East Germany'),
+        (a3in('KOR'), 'South Korea'), (a3in('PRK'), 'North Korea'), (a3in('HKG'), 'Hong Kong (UK)'), (a3in('MAC'), 'Macau (Portugal)'), (by_owner('Japan (USA)'), 'Japan (US occupation)'),
+        (by_owner('China', 'Manchuria', 'Xinjiang'), "People's Republic of China"), (a3in('TWN'), 'Republic of China'),
+        (a3in('BGD'), 'Pakistan'), (a3in('LKA'), 'Ceylon'), (a3in('MYS'), 'Malaya (UK)'), (a3in('SGP'), 'Singapore (UK)'),
+        (WEST_PAPUA(), 'Netherlands New Guinea (Netherlands)'), (a3in('COD'), 'Belgian Congo (Belgium)'),
+        (a3in('RWA', 'BDI'), 'Ruanda-Urundi (Belgium)'), (a3in('NAM'), 'South West Africa (South Africa)'),
+        (a3in('CMR'), 'French Cameroons (France)'), (a3in('CAF', 'COG', 'GAB', 'TCD'), 'French Equatorial Africa (France)'),
+        (a3in('BEN', 'BFA', 'NER', 'MLI', 'MRT', 'SEN', 'GIN', 'CIV'), 'French West Africa (France)'), (a3in('TGO'), 'French Togoland (France)'),
+        (a3in('DJI'), 'French Somaliland (France)'), (a3in('ZWE'), 'Southern Rhodesia (UK)'), (a3in('GHA'), 'Gold Coast (UK)'),
+        (a3in('JAM'), 'Jamaica (UK)'), (a3in('BHS'), 'Bahamas (UK)'), (a3in('BLZ'), 'British Honduras (UK)'), (a3in('BRN'), 'Brunei (UK)'),
+        (a3in('PNG'), 'Papua New Guinea (Australia)'), (a3in('GUY'), 'British Guiana (UK)'), (a3in('SUR'), 'Suriname (Netherlands)'),
+        (a3in('FJI'), 'Fiji (UK)'), (a3in('ARE'), 'Trucial States (UK)'), (a3in('KWT'), 'Kuwait (UK)'), (a3in('QAT'), 'Qatar (UK)'),
+        (ADEN(), 'Aden (UK)'), (a3in('TLS'), 'Portuguese Timor (Portugal)'), (a3in('GNB'), 'Portuguese Guinea (Portugal)'),
+        (a3in('LBY'), 'Libya (UK and France)'), (a3in('SOM'), 'Somalia (Italy)'), (a3in('ERI'), 'Eritrea (UK)'),
+        (a3in('KHM', 'LAO'), 'French Indo-China (France)'), (a3in('VNM'), 'French Indo-China (France)'),
+        (a3in('TUN'), 'Tunisia (France)'), (a3in('MAR'), 'Morocco (France)'), (a3in('DZA'), 'Algeria (France)'),
+        (a3in('MDG'), 'Madagascar (France)'), (a3in('EGY'), 'Egypt'), (a3in('SDN', 'SDS'), 'Anglo-Egyptian Sudan (UK)'),
+        (a3in('GRL'), 'Denmark'),
+    ])
+
+
+def derive_1980(now):
+    return apply(derive_1989(now), [
+        (a3in('BLZ'), 'Belize (UK)'), (a3in('BRN'), 'Brunei (UK)'), (a3in('ATG'), 'Antigua and Barbuda (UK)'),
+        (a3in('KNA'), 'Saint Kitts and Nevis (UK)'),
+    ])
+
+
+EAST_GERMANY = ['Brandenburg', 'Berlin', 'Mecklenburg-Vorpommern', 'Sachsen', 'Sachsen-Anhalt', 'Th\u00fcringen']
+
+
+def cold_war_blocs():
+    nato = a3in('USA', 'CAN', 'GBR', 'FRA', 'ITA', 'BEL', 'NLD', 'LUX', 'DNK', 'NOR', 'ISL', 'PRT', 'GRC', 'TUR', 'GRL', 'FRO',
+                'PRI', 'VIR', 'GUM', 'ASM', 'MNP', 'BMU', 'GIB', 'FLK', 'SPM', 'ESB', 'IMN', 'JEY', 'GGY', 'DEU')
+    warsaw = a3in('RUS', 'UKR', 'BLR', 'EST', 'LVA', 'LTU', 'MDA', 'GEO', 'ARM', 'AZE', 'KAZ', 'UZB', 'TKM', 'KGZ', 'TJK', 'KAB',
+                  'POL', 'CZE', 'SVK', 'HUN', 'ROU', 'BGR') + named('DEU', *EAST_GERMANY)
+    other_red = a3in('CHN', 'MNG', 'PRK', 'VNM', 'LAO', 'KHM', 'CUB', 'SRB', 'HRV', 'SVN', 'BIH', 'MKD', 'MNE', 'KOS', 'ALB', 'AFG',
+                     'ETH', 'ERI', 'AGO', 'MOZ', 'BEN', 'COG', 'NIC', 'GRD') + ADEN()
+    allies = a3in('JPN', 'KOR', 'TWN', 'AUS', 'NZL', 'PHL', 'THA', 'PAK', 'ESP', 'MEX', 'GTM', 'HND', 'SLV', 'CRI', 'PAN', 'COL',
+                  'VEN', 'ECU', 'PER', 'BOL', 'CHL', 'ARG', 'URY', 'PRY', 'BRA', 'DOM', 'HTI', 'TTO')
+    out = ['Non-aligned or neutral'] * len(provs)
+    return apply(out, [(allies, 'Western treaty allies'), (other_red, 'Other communist states'), (nato, 'NATO'), (warsaw, 'Warsaw Pact')])
+
+
 # Obvious errors in the source data (province picks by modern country).
 FIXES = {
+    '1960': end_1960,
     '1938': lambda o: apply(o, [(a3in('KHM'), 'French Indo-China'), (a3in('VNM'), 'French Indo-China'), (a3in('LAO'), 'French Indo-China'),
                                 (a3in('ISR', 'PSX'), 'Mandatory Palestine (GB)'), (a3in('IND', 'PAK', 'BGD'), 'British Raj')]),
 }
@@ -277,6 +390,16 @@ for key, year, fname, label, notes in MILESTONES:
         owners = now
     elif key == '2000':
         owners = derive_2000(now)
+    elif key == '1949':
+        b, _, _, par = from_file('1945')
+        owners = derive_1949(b)
+    elif key == '1962':
+        b, _, _, par = from_file('1960')
+        owners = derive_1962(b)
+    elif key == '1980':
+        owners = derive_1980(now)
+    elif key == 'cw1980':
+        owners = cold_war_blocs()
     elif key == '1989':
         owners = derive_1989(now)
     elif key == '1861':
