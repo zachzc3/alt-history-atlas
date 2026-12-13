@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alt History Atlas</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside id="sidebar">
+  <h1>🗺️ Alt History Atlas</h1>
+
+  <section>
+    <h2>Scenario</h2>
+    <div class="row">
+      <select id="scenarioSelect"></select>
+      <button id="newScenario" title="New scenario">＋</button>
+      <button id="delScenario" title="Delete scenario">🗑</button>
+    </div>
+    <input id="scenarioName" placeholder="Scenario name">
+    <textarea id="scenarioPod" rows="3" placeholder="Point of divergence / notes (e.g. 'Rome never falls in 476…')"></textarea>
+  </section>
+
+  <section>
+    <h2>Timeline</h2>
+    <div class="row">
+      <input type="range" id="snapSlider" min="0" max="0" value="0">
+    </div>
+    <div class="row">
+      <input id="snapYear" type="number" placeholder="Year" style="width:80px">
+      <input id="snapLabel" placeholder="Label (e.g. Treaty of …)">
+    </div>
+    <div class="row">
+      <button id="addSnap">Add snapshot (copy current)</button>
+      <button id="delSnap" title="Delete snapshot">🗑</button>
+    </div>
+    <div id="snapInfo" class="muted"></div>
+  </section>
+
+  <section>
+    <h2>Nations <span class="muted">(click one, then click the map)</span></h2>
+    <div id="nationList"></div>
+    <div class="row">
+      <input id="nationName" placeholder="New nation name">
+      <input id="nationColor" type="color" value="#c0392b">
+      <button id="addNation">Add</button>
+    </div>
+    <p class="muted">Click a country to assign it. Hold <b>Shift</b> and move the mouse to paint. Pick “Eraser” to clear.</p>
+  </section>
+
+  <section>
+    <h2>Data</h2>
+    <div class="row">
+      <button id="exportBtn">Export JSON</button>
+      <button id="importBtn">Import JSON</button>
+      <input id="importFile" type="file" accept=".json" hidden>
+    </div>
+    <div class="row"><button id="pngBtn">Copy map tips</button></div>
+    <p class="muted">Autosaved in your browser. Export to back up or commit to GitHub.</p>
+  </section>
+  <div id="status" class="muted">Loading borders…</div>
+</aside>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
