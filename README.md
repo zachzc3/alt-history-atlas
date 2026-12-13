@@ -14,6 +14,7 @@ A browser map editor for alternate-history scenarios. Paint real-world provinces
 - **Real history**: 33 built-in world maps: AD 1, 500, 800 (Charlemagne), 1066 (Norman Conquest), 1279, 1492, 1530 (Charles V), every turn of the century, Westphalia (1648), Utrecht (1715), 1783, the Congress of Vienna (1815), 1861, 1870, the Congress of Berlin (1878), 1880, 1914, post-Versailles (1920), 1930, 1939, 1945, the Cold War (1949, the 1962 Cuban Missile Crisis, 1980, plus a 1980 map of the alliance blocs), 1960, 1989 and today. They play as one timeline. **Branch from this map** copies any of them into an editable scenario.
 - **Flag maps**: turn on *Flag map* to fill every nation with its flag, clipped to its territory. The real-history maps use period flags (34-star US flag in 1861, Imperial German flag in 1914, colonies under their empire's flag). In your own scenarios, pick a flag per nation or upload one.
 - **True historical borders**: an optional red dashed overlay of the real borders, to compare with the province-snapped version.
+- **Game-style base maps**: paint a scenario on HOI4 provinces (about 8,200 land provinces and 3,250 sea zones) or EU5 locations (about 10,500 locations, 4,400 sea zones and wastelands) instead of real-world provinces. Pick one under Scenario > Base map; each base map keeps its own painting.
 - **Scenarios**: as many as you like, each with point-of-divergence notes. You can duplicate a scenario to branch it.
 - **Saving**: autosaves in your browser. Export or import scenarios as JSON, and export maps as PNG or SVG.
 
@@ -50,6 +51,12 @@ data/admin/ is built from [geoBoundaries](https://www.geoboundaries.org) (CC BY 
 ## Real-history data
 
 `data/history/` is built by `tools/build_history.py` from [historical-basemaps](https://github.com/aourednik/historical-basemaps) by Aleš Ouředník (GPL-3.0). Each province goes to the state covering most of it, so borders follow modern province lines and are approximate. The source has its own errors; obvious ones are fixed in `FIXES`, and 1861, 1939, 1949, 1962, 1980, 1989 and 2000 are derived from neighbouring years with rules in the script. `tools/fetch_flags.py` then downloads flags to `data/flags/`: historical ones from Wikimedia Commons (public domain), modern ones from [flag-icons](https://github.com/lipis/flag-icons) (MIT). Add or correct period flags in its `HISTORIC` table.
+
+## Game base maps
+
+`data/game/hoi4.topo.json` and `data/game/eu5.topo.json` are traced by `tools/build_game_maps.py` from blank province-map images the site owner supplied and cleared for use. Every region bounded by border lines becomes a paintable province, and the image is fitted to real coastlines so all projections work. The source images are only 2,000 pixels wide, so dense areas (Europe especially) come out coarser than the games themselves; a full-resolution image traced the same way would give exact provinces.
+
+Hearts of Iron IV and Europa Universalis V are trademarks of Paradox Interactive. This site is not affiliated with or endorsed by Paradox.
 
 ## Map data
 

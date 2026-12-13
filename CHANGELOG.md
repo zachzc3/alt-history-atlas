@@ -39,6 +39,13 @@ The atlas now has 33 maps:
 | Cold War | 1949 (Iron Curtain), 1960 (Year of Africa), 1962 (Cuban Missile Crisis), 1980, 1980 alliance blocs, 1989 |
 | Today | 2000, present day |
 
+## 5. Game-style base maps (Dec 13, 2026)
+
+- Scenarios can be painted on **HOI4 provinces** or **EU5 locations** instead of real-world provinces, chosen under Scenario > Base map. Each base map keeps its own painting, so switching is safe.
+- The maps were traced from the blank map images you supplied: every region between border lines became a province, with land, sea zones and wasteland told apart. They were then fitted to real coastlines (98% match for EU5, 91% for HOI4, which distorts the Americas), so every projection, label, flag map and export works on them.
+- The images are 2,000 pixels wide, so Europe's densest provinces are merged into larger ones. A full-resolution map image would trace exactly.
+- Fill tools act on single provinces on these maps, since they have no countries or states.
+
 ## How accurate the history maps are
 
 - Borders come from the open historical-basemaps dataset (GPL-3.0). Each modern province goes to whichever state covered most of it, so borders follow today's province lines and are approximate.
@@ -51,5 +58,6 @@ The atlas now has 33 maps:
 - `tools/fetch_admin.py`, `tools/build_admin.py`: district layers
 - `tools/build_history.py`: the history atlas
 - `tools/fetch_flags.py`: flags
+- `tools/build_game_maps.py`: HOI4 and EU5 base maps from map images
 
 See the README for sources and licences.

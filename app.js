@@ -58,6 +58,15 @@ function save() {
 }
 function saveSettings() { localStorage.setItem(SETTINGS, JSON.stringify(settings)); }
 
+// Base maps: the real-world province map, or province maps traced from game map images.
+const BASES = {
+  world: { label: 'World provinces (Natural Earth)' },
+  hoi4: { label: 'HOI4 provinces', file: 'data/game/hoi4.topo.json', unit: 'HOI4 province' },
+  eu5: { label: 'EU5 locations', file: 'data/game/eu5.topo.json', unit: 'EU5 location' },
+};
+const baseOf = s => (BASES[s.base] ? s.base : 'world');
+const SEA = '#86b8e8', WASTE = '#9b9b9b';
+
 const HIST_ID = '__history__';
 let history = null;      // the built-in real-world atlas, loaded from data/history/atlas.json (never saved)
 let flagIndex = { modern: {}, historic: {} };
@@ -79,6 +88,9 @@ let spaceDown = false;
 // ---------------------------------------------------------------- map setup
 let topo, provObj, provFeatures, lakes, pathEls = [], featById = new Map(), elById = new Map();
 let meshes = {};
+let curBase = 'world';
+const baseCache = {};          // key -> { topo, provObj, feats, els, meshes, g }
+const activeDetail = () => (curBase === 'world' ? detail : {});
 // Optional detail layers (admin levels 3/4: districts, counties, ...), loaded per country on demand.
 // Level 0 = continent, 1 = country, 2 = state/province (base map), 3 = district, 4 = sub-district.
 let continents = {}, detailIndex = {};
@@ -147,7 +159,7 @@ function layout() {
   layoutDetail();
   L.ctryb.attr('d', geoPath(meshes.ctry));
   L.coast.attr('d', geoPath(meshes.coast));
-  L.lakes.attr('d', geoPath(lakes));
+  L.lakes.attr('d', curBase === 'world' ? geoPath(lakes) : null);
   labelCache = null;
   clearCenters();
   updateDerived();
@@ -157,9 +169,10 @@ function layout() {
 function applyLayerVisibility() {
   L.grat.attr('display', settings.grat ? null : 'none');
   L.provb.attr('display', settings.prov ? null : 'none');
-  L.ctryb.attr('display', settings.countries ? null : 'none');
+  L.ctryb.attr('display', settings.countries && curBase === 'world' ? null : 'none');
   L.natb.attr('display', settings.natb ? null : 'none');
-  L.cntyb.attr('display', null);
+  L.cntyb.attr('display', curBase === 'world' ? null : 'none');
+  for (const k of [3, 4]) if (groups[k]) groups[k].style.display = curBase === 'world' ? '' : 'none';
   L.labels.attr('display', settings.labels ? null : 'none');
   L.flags.attr('display', settings.flags ? null : 'none');
   drawRef();
@@ -201,7 +214,7 @@ async function loadData() {
   meshes.ctry = topojson.mesh(topo, provObj, (a, b) => a !== b && a3(a) !== a3(b));
   meshes.coast = topojson.mesh(topo, provObj, (a, b) => a === b);
 
-  const g = L.prov.node();
+  const g = L.prov.append('g').attr('class', 'base-world').node();
   provFeatures.forEach((f, i) => {
     const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     el.__data__ = f; el.__idx = i;
@@ -212,11 +225,58 @@ async function loadData() {
   });
   groups[3] = L.prov.append('g').attr('class', 'l3').node();
   groups[4] = L.prov.append('g').attr('class', 'l4').node();
+  baseCache.world = { topo, provObj, feats: provFeatures, els: pathEls, meshes, g };
   layout();
   repaintAll();
   flash(`${provFeatures.length.toLocaleString()} provinces loaded`, 2500);
   initDetail();
   initHistory();
+  if (baseOf(sc()) !== 'world') switchBase(baseOf(sc()));
+}
+
+// Swap the paintable layer. Everything else (painting, borders, labels, flags, export) works on
+// whichever base is current through topo / provObj / provFeatures / pathEls / meshes.
+async function loadBase(key) {
+  const t = await fetch(BASES[key].file).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  const obj = t.objects.provinces;
+  fixWinding(t, obj);
+  const feats = topojson.feature(t, obj).features;
+  const kindName = { land: 'Land', sea: 'Sea zone', waste: 'Wasteland' };
+  for (const [i, gm] of obj.geometries.entries()) {
+    const p = feats[i].properties, num = p.id.slice(key.length);
+    p.kind = p.t; delete p.t;
+    p.n = `${BASES[key].unit} ${num}`; p.c = kindName[p.kind] || '';
+    gm.properties = p;
+  }
+  const kind = x => x.properties.kind;
+  const g = L.prov.insert('g', '.l3').attr('class', 'base-' + key).node();
+  const els = feats.map((f, i) => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    el.__data__ = f; el.__idx = i;
+    g.appendChild(el);
+    featById.set(f.properties.id, f); elById.set(f.properties.id, el);
+    return el;
+  });
+  const m = {
+    prov: topojson.mesh(t, obj, (a, b) => a !== b && (kind(a) === 'sea') === (kind(b) === 'sea')),
+    ctry: { type: 'MultiLineString', coordinates: [] },
+    coast: topojson.mesh(t, obj, (a, b) => (kind(a) === 'sea') !== (kind(b) === 'sea')),
+  };
+  baseCache[key] = { topo: t, provObj: obj, feats, els, meshes: m, g };
+}
+async function switchBase(key) {
+  if (!baseCache[key]) {
+    try { flash(`Loading ${BASES[key].label}…`, 0); await loadBase(key); }
+    catch { flash('Could not load that base map (it needs a web server and internet).', 5000); return; }
+  }
+  if (baseOf(sc()) !== key) return; // the user moved on while it loaded
+  const b = baseCache[key];
+  for (const k in baseCache) baseCache[k].g.style.display = k === key ? '' : 'none';
+  curBase = key;
+  ({ topo, provObj, feats: provFeatures, els: pathEls, meshes } = b);
+  layout();
+  repaintAll();
+  flash(`${BASES[key].label}: ${provFeatures.length.toLocaleString()} provinces`, 2500);
 }
 
 // ---------------------------------------------------------------- admin levels 3 and 4 (on demand)
@@ -346,6 +406,7 @@ $('branchBtn').onclick = () => {
     pod: `Branched from ${s.builtin ? 'the real-world map' : '"' + s.name + '"'} of ${yr}${cur.label ? ' (' + cur.label + ')' : ''}. What changes?`,
     snapshots: [{ id: uid(), year: cur.year, label: cur.label || '', notes: '', assign, ref: cur.ref }], snap: 0,
   };
+  if (baseOf(s) !== 'world') ns.base = baseOf(s);
   state.scenarios.push(ns); state.current = ns.id; undoStack = []; redoStack = []; activeNation = null;
   renderAll();
   flash(`New scenario with ${nations.length} nations. Paint away.`, 3500);
@@ -428,6 +489,8 @@ function ownerOf(p, a) {
 function fillFor(f, assign) {
   const n = nationById(ownerOf(f.properties, assign));
   if (n) return n.color;
+  const k = f.properties.kind;
+  if (k) return k === 'sea' ? SEA : k === 'waste' ? WASTE : UNOWNED;
   return f.properties.a3 === 'ATA' ? ICE : UNOWNED;
 }
 function paintEl(id, a) {
@@ -476,7 +539,7 @@ const continentOf = a3 => continents[a3] || 'Other';
 function applyTool(f) {
   const p = f.properties, id = p.id;
   if (tool === 'erase') return setOwner(id, null);
-  if (tool === 'brush') return setOwner(id, activeNation);
+  if (tool === 'brush' || curBase !== 'world') return setOwner(id, activeNation);
   if (tool === 'district') return setOwner(p.p3 || id, activeNation);
   if (tool === 'state') return setOwner(p.p || id, activeNation);
   if (tool === 'country') {
@@ -555,7 +618,7 @@ function applyBrushAt(clientX, clientY, fUnder) {
     if (cx < minX || cx > maxX || cy < minY || cy > maxY) continue;
     if (dist2Seg(cx, cy, prev.x, prev.y, cur.x, cur.y) <= r2) setOwner(id, owner);
   }
-  for (const a3 in detail) {
+  for (const a3 in activeDetail()) {
     const lv = levelOf(a3), l = detail[a3][lv];
     if (lv < 3 || !l) continue;
     if (!l.centers) l.centers = centersFor(l.feats);
@@ -650,11 +713,11 @@ function updateDerived() {
   if (!topo) return;
   const a = snap().assign;
   const own = g => ownerOf(g.properties, a) || '';
-  const hidden = g => levelOf(g.properties.a3) > 2;
+  const hidden = g => curBase === 'world' && levelOf(g.properties.a3) > 2;
 
   // Owners found inside each province whose country is shown at district level (memoised).
   const inside = new Map();
-  for (const a3 in detail) {
+  for (const a3 in activeDetail()) {
     const lv = levelOf(a3), l = detail[a3][lv];
     if (lv > 2 && l) for (const g of l.obj.geometries) {
       const k = g.properties.p;
@@ -677,7 +740,7 @@ function updateDerived() {
     return ox === null || oy === null || ox !== oy;
   };
   let d = geoPath(topojson.mesh(topo, provObj, keep)) || '';
-  for (const a3 in detail) {
+  for (const a3 in activeDetail()) {
     const lv = levelOf(a3), l = detail[a3][lv];
     if (lv > 2 && l) d += geoPath(topojson.mesh(l.topo, l.obj, (x, y) => x !== y && own(x) !== own(y))) || '';
   }
@@ -687,7 +750,7 @@ function updateDerived() {
   const add = (m, o, g) => (m.get(o) || m.set(o, []).get(o)).push(g);
   const sources = [{ t: topo, m: new Map() }];
   for (const g of provObj.geometries) { if (hidden(g)) continue; const o = own(g); if (o) add(sources[0].m, o, g); }
-  for (const a3 in detail) {
+  for (const a3 in activeDetail()) {
     const lv = levelOf(a3), l = detail[a3][lv];
     if (lv < 3 || !l) continue;
     const s = { t: l.topo, m: new Map() };
@@ -726,7 +789,7 @@ function updateDerived() {
 // ---------------------------------------------------------------- sidebar rendering
 function renderAll() {
   renderScenario(); renderTimeline(); renderNations();
-  if (topo) repaintAll();
+  if (topo) { if (baseOf(sc()) !== curBase) switchBase(baseOf(sc())); else repaintAll(); }
   updateUndoButtons();
   save();
 }
@@ -736,6 +799,8 @@ function renderScenario() {
     state.scenarios.map(x => `<option value="${x.id}"${x.id === s.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
   $('scenarioName').value = s.name;
   $('scenarioPod').value = s.pod || '';
+  $('baseSelect').value = baseOf(s);
+  $('baseSelect').disabled = ro;
   for (const id of ['scenarioName', 'scenarioPod', 'snapYear', 'snapLabel', 'snapNotes', 'neName', 'neNotes', 'neFlag'])
     $(id).readOnly = ro;
   for (const id of ['delScenario', 'addSnap', 'addNation', 'nationName', 'nationColor', 'neColor', 'neDelete', 'neFlagUpload'])
@@ -820,6 +885,14 @@ $('delScenario').onclick = () => {
 };
 $('scenarioName').oninput = e => { if (readOnly()) return; sc().name = e.target.value; const o = $('scenarioSelect').selectedOptions[0]; if (o) o.textContent = e.target.value; save(); };
 $('scenarioPod').oninput = e => { if (readOnly()) return; sc().pod = e.target.value; save(); };
+$('baseSelect').innerHTML = Object.entries(BASES).map(([k, b]) => `<option value="${k}">${esc(b.label)}</option>`).join('');
+$('baseSelect').onchange = e => {
+  if (roBlock()) { e.target.value = baseOf(sc()); return; }
+  sc().base = e.target.value === 'world' ? undefined : e.target.value;
+  undoStack = []; redoStack = [];
+  renderAll();
+  flash('Each base map keeps its own painting: switch back any time and it is still there.', 4000);
+};
 
 $('snapSlider').oninput = e => { sc().snap = +e.target.value; renderTimeline(); renderNations(); repaintAll(); renderHistoryList(); save(); };
 $('snapYear').onchange = e => {
