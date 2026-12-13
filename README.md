@@ -5,7 +5,8 @@ A browser map editor for alternate-history scenarios. Paint real-world provinces
 ## Features
 
 - **Province-level base map**: all 4,596 first-level regions (states, provinces, oblasts…) from Natural Earth, with modern country borders, coastlines and lakes.
-- **US counties** (optional): tick *US counties* under Layers to swap the US states for ~3,100 counties (loaded from us-atlas on demand). The **State** tool (S) fills every county in a state. County and state assignments are stored separately. Borders with Canada/Mexico are drawn per state, so a state split between nations may show the full border segment.
+- **Admin levels**: 0 continent, 1 country, 2 state/province (base map), 3 district (counties etc.), 4 sub-district. Under Map, pick a detail level per country: USA, Canada, France, Germany, India, Brazil, Mexico, Russia, China, Australia, Italy, Spain, Japan and Indonesia. Layers load on demand. Very fine layers (e.g. thousands of municipalities) are merged into larger units inside each parent.
+- **Painting across levels**: tools are Brush (what you see), District, Province, Country and Continent. Finer units inherit their parent owner until you paint them; painting a parent clears its overrides. Erasing a unit inside an owned parent marks it explicitly unowned.
 - **Projections**: Winkel Tripel (default), Robinson, Equal Earth, Miller, Equirectangular, Mercator.
 - **Painting tools**: brush (click or drag across provinces), whole-country fill, eraser, picker. Undo/redo.
 - **Nations**: name, colour and lore notes. Labels are placed and sized on the map automatically, with bold borders between nations.
@@ -37,6 +38,10 @@ Then open http://localhost:8000.
 ## Deploy on GitHub Pages
 
 Push the repo, then go to Settings → Pages → Deploy from branch → `main` / root.
+
+## Detail data (levels 3-4)
+
+data/admin/ is built from [geoBoundaries](https://www.geoboundaries.org) (CC BY 4.0): run python tools/fetch_admin.py then python tools/build_admin.py (needs shapely and topojson). Edit CFG in the script to add countries or change merge caps. Unit ids can change if the data is rebuilt.
 
 ## Map data
 

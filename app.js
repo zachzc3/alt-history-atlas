@@ -41,7 +41,9 @@ if (!state || !Array.isArray(state.scenarios) || !state.scenarios.length) {
   const s = newScenario('My first timeline');
   state = { current: s.id, scenarios: [s] };
 }
-const settings = Object.assign({ projection: 'winkel3', labels: true, prov: true, countries: true, natb: true, grat: false, counties: false }, loadJSON(SETTINGS));
+const settings = Object.assign({ projection: 'winkel3', labels: true, prov: true, countries: true, natb: true, grat: false, detail: {} }, loadJSON(SETTINGS));
+if (settings.counties) settings.detail.USA = 3; // migrate the old US counties toggle
+delete settings.counties;
 
 let saveTimer = null;
 function save() {
@@ -65,10 +67,13 @@ let spaceDown = false;
 // ---------------------------------------------------------------- map setup
 let topo, provObj, provFeatures, lakes, pathEls = [], featById = new Map(), elById = new Map();
 let meshes = {};
-// Optional US county layer (loaded on demand). When on, it replaces the US state provinces.
-const COUNTY_URL = 'https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json';
-const cStateByName = new Map();
-let cTopo = null, cObj = null, cFeats = [], cEls = [], countiesOn = false;
+// Optional detail layers (admin levels 3/4: districts, counties, ...), loaded per country on demand.
+// Level 0 = continent, 1 = country, 2 = state/province (base map), 3 = district, 4 = sub-district.
+let continents = {}, detailIndex = {};
+const detail = {};            // a3 -> { 3: layer, 4: layer }; layer = { topo, obj, feats, els, mesh }
+const childrenOf = new Map(); // unit id -> ids of the finer units inside it
+const groups = {};            // level -> <g> holding that level's paths
+const levelOf = a3 => settings.detail[a3] || 2;
 let projection, geoPath, H = 1000;
 const svg = d3.select('#map');
 svg.append('style').text(MAP_CSS);
@@ -127,7 +132,7 @@ function layout() {
   L.grat.attr('d', geoPath(d3.geoGraticule10()));
   pathEls.forEach((el, i) => el.setAttribute('d', geoPath(provFeatures[i]) || ''));
   L.provb.attr('d', geoPath(meshes.prov));
-  if (cTopo) { cEls.forEach((el, i) => el.setAttribute('d', geoPath(cFeats[i]) || '')); L.cntyb.attr('d', geoPath(meshes.cnty)); }
+  layoutDetail();
   L.ctryb.attr('d', geoPath(meshes.ctry));
   L.coast.attr('d', geoPath(meshes.coast));
   L.lakes.attr('d', geoPath(lakes));
@@ -141,7 +146,7 @@ function applyLayerVisibility() {
   L.provb.attr('display', settings.prov ? null : 'none');
   L.ctryb.attr('display', settings.countries ? null : 'none');
   L.natb.attr('display', settings.natb ? null : 'none');
-  L.cntyb.attr('display', countiesOn ? null : 'none');
+  L.cntyb.attr('display', null);
   L.labels.attr('display', settings.labels ? null : 'none');
 }
 
@@ -190,86 +195,151 @@ async function loadData() {
     featById.set(f.properties.id, f);
     elById.set(f.properties.id, el);
   });
+  groups[3] = L.prov.append('g').attr('class', 'l3').node();
+  groups[4] = L.prov.append('g').attr('class', 'l4').node();
   layout();
   repaintAll();
   flash(`${provFeatures.length.toLocaleString()} provinces loaded`, 2500);
-  if (settings.counties) setCounties(true);
+  initDetail();
 }
 
-async function loadCounties() {
-  flash('Loading US counties…', 0);
-  const t = await fetch(COUNTY_URL).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
-  const obj = t.objects.counties;
-  obj.geometries = obj.geometries.filter(g => String(g.id) < '57'); // 50 states + DC only
-  const stateName = {};
-  topojson.feature(t, t.objects.states).features.forEach(f => { stateName[String(f.id)] = f.properties.name; cStateByName.set(f.properties.name, String(f.id)); });
+// ---------------------------------------------------------------- admin levels 3 and 4 (on demand)
+async function initDetail() {
+  const getJSON = u => fetch(u).then(r => (r.ok ? r.json() : {})).catch(() => ({}));
+  [detailIndex, continents] = await Promise.all([getJSON('data/admin/index.json'), getJSON('data/continents.json')]);
+  renderDetailList();
+  for (const a3 of Object.keys(settings.detail)) {
+    if (!detailIndex[a3]) { delete settings.detail[a3]; continue; }
+    await setLevel(a3, settings.detail[a3], true);
+  }
+}
+
+async function loadLayer(a3, lv) {
+  detail[a3] = detail[a3] || {};
+  if (detail[a3][lv]) return;
+  const meta = detailIndex[a3].levels.find(x => x.level === lv);
+  const t = await fetch('data/admin/' + meta.file).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  const obj = t.objects.u;
+  fixWinding(t, obj);
   const feats = topojson.feature(t, obj).features;
-  feats.forEach((f, i) => {
-    const id = String(f.id);
-    f.properties = { id: 'US-' + id, a3: 'USA', n: f.properties.name, t: 'County', c: `${stateName[id.slice(0, 2)] || ''}, United States`, st: id.slice(0, 2), county: true };
-    obj.geometries[i].properties = f.properties; // so merges/meshes can read owners
-  });
-  cTopo = t; cObj = obj; cFeats = feats;
-  meshes.cnty = topojson.mesh(t, obj, (a, b) => a !== b);
-  const g = L.prov.node();
-  feats.forEach(f => {
+  const els = feats.map(f => {
     const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     el.__data__ = f; el.style.display = 'none';
-    g.appendChild(el); cEls.push(el);
+    groups[lv].appendChild(el);
     featById.set(f.properties.id, f); elById.set(f.properties.id, el);
+    const parent = lv === 3 ? f.properties.p : f.properties.p3;
+    (childrenOf.get(parent) || childrenOf.set(parent, []).get(parent)).push(f.properties.id);
+    return el;
   });
-  layout();
+  detail[a3][lv] = { topo: t, obj, feats, els, mesh: topojson.mesh(t, obj) };
 }
 
-async function setCounties(on) {
-  if (on && !cTopo) {
-    try { await loadCounties(); }
-    catch (err) { flash('Could not load US counties (needs internet).', 4000); on = false; $('optCounties').checked = false; settings.counties = false; saveSettings(); return; }
+function layoutDetail() {
+  let d = '';
+  for (const a3 in detail) for (const lv in detail[a3]) {
+    const l = detail[a3][lv];
+    l.els.forEach((el, i) => el.setAttribute('d', geoPath(l.feats[i]) || ''));
+    if (levelOf(a3) === +lv) d += geoPath(l.mesh) || '';
   }
-  countiesOn = on;
-  cEls.forEach(el => { el.style.display = on ? '' : 'none'; });
-  pathEls.forEach((el, i) => { if (provFeatures[i].properties.a3 === 'USA') el.style.display = on ? 'none' : ''; });
-  applyLayerVisibility();
-  updateDerived(); repaintAll();
-  flash(on ? `${cFeats.length.toLocaleString()} US counties on. Counties are painted separately from US states.` : 'US counties off', 3500);
+  L.cntyb.attr('d', d);
+}
+
+async function setLevel(a3, lv, quiet) {
+  if (lv > 2) {
+    try {
+      flash(`Loading ${detailIndex[a3].name} detail…`, 0);
+      for (let k = 3; k <= lv; k++) await loadLayer(a3, k);
+    } catch (err) { flash('Could not load that layer (it needs internet and a web server).', 5000); lv = 2; }
+  }
+  if (lv > 2) settings.detail[a3] = lv; else delete settings.detail[a3];
+  saveSettings();
+  pathEls.forEach((el, i) => { if (provFeatures[i].properties.a3 === a3) el.style.pointerEvents = lv > 2 ? 'none' : ''; });
+  for (const k of [3, 4]) if (detail[a3] && detail[a3][k]) detail[a3][k].els.forEach(el => { el.style.display = lv === k ? '' : 'none'; });
+  layoutDetail();
+  repaintAll();
+  renderDetailList();
+  if (!quiet) flash(lv > 2 ? `${detailIndex[a3].name}: ${detailIndex[a3].levels.find(x => x.level === lv).label.toLowerCase()} shown` : `${detailIndex[a3].name}: provinces shown`, 3000);
+}
+
+function renderDetailList() {
+  const keys = Object.keys(detailIndex).sort((x, y) => detailIndex[x].name.localeCompare(detailIndex[y].name));
+  $('detailList').innerHTML = keys.map(a3 => {
+    const d = detailIndex[a3], cur = levelOf(a3);
+    return `<label class="drow"><span>${esc(d.name)}</span><select data-a3="${a3}"><option value="2"${cur === 2 ? ' selected' : ''}>Provinces</option>` +
+      d.levels.map(l => `<option value="${l.level}"${cur === l.level ? ' selected' : ''}>${esc(l.label)} (${l.count.toLocaleString()})</option>`).join('') +
+      '</select></label>';
+  }).join('');
 }
 
 // ---------------------------------------------------------------- painting
+// Units form a tree: province (level 2) > district (3) > sub-district (4). A unit with no owner of
+// its own inherits from its nearest ancestor that has one ('-' means "explicitly unowned").
+function ownerOf(p, a) {
+  let v = a[p.id];
+  if (v === undefined && p.p3) v = a[p.p3];
+  if (v === undefined && p.p) v = a[p.p];
+  return v && v !== '-' ? v : null;
+}
 function fillFor(f, assign) {
-  const owner = assign[f.properties.id];
-  const n = owner && nationById(owner);
+  const n = nationById(ownerOf(f.properties, assign));
   if (n) return n.color;
   return f.properties.a3 === 'ATA' ? ICE : UNOWNED;
 }
+function paintEl(id, a) {
+  const el = elById.get(id);
+  if (el) el.setAttribute('fill', fillFor(featById.get(id), a));
+}
 function repaintAll() {
   const a = snap().assign;
-  pathEls.forEach(el => el.setAttribute('fill', fillFor(el.__data__, a)));
-  cEls.forEach(el => el.setAttribute('fill', fillFor(el.__data__, a)));
+  const paint = el => el.setAttribute('fill', fillFor(el.__data__, a));
+  pathEls.forEach(paint);
+  for (const a3 in detail) for (const lv in detail[a3]) detail[a3][lv].els.forEach(paint);
   updateDerived();
 }
 
-let stroke = null; // { snapId, changes: Map(id -> [before, after]) }
-function setOwner(id, owner) {
-  const a = snap().assign;
-  const before = a[id];
-  if (before === owner || (!before && !owner)) return;
-  if (!stroke.changes.has(id)) stroke.changes.set(id, [before, owner]);
-  else stroke.changes.get(id)[1] = owner;
-  if (owner) a[id] = owner; else delete a[id];
-  elById.get(id).setAttribute('fill', fillFor(featById.get(id), a));
+let stroke = null; // { snapId, changes: Map(id -> [before, after]), done: Set }
+function record(id, before, after) {
+  if (!stroke.changes.has(id)) stroke.changes.set(id, [before, after]);
+  else stroke.changes.get(id)[1] = after;
 }
+// Finer units inside `id` lose their own overrides and repaint (they inherit the new owner).
+function refreshTree(id, a) {
+  const kids = childrenOf.get(id);
+  if (!kids) return;
+  for (const c of kids) {
+    if (a[c] !== undefined) { record(c, a[c], undefined); delete a[c]; }
+    paintEl(c, a);
+    refreshTree(c, a);
+  }
+}
+function setOwner(id, owner) {
+  if (stroke.done.has(id)) return;
+  stroke.done.add(id);
+  const a = snap().assign;
+  const p = featById.get(id).properties;
+  let value = owner || undefined;
+  if (!owner && ownerOf({ id: '', p: p.p, p3: p.p3 }, a)) value = '-'; // inherited owner: mark explicitly unowned
+  const before = a[id];
+  if (before !== value) {
+    record(id, before, value);
+    if (value) a[id] = value; else delete a[id];
+  }
+  paintEl(id, a);
+  refreshTree(id, a);
+}
+const continentOf = a3 => continents[a3] || 'Other';
 function applyTool(f) {
-  const id = f.properties.id;
+  const p = f.properties, id = p.id;
   if (tool === 'erase') return setOwner(id, null);
   if (tool === 'brush') return setOwner(id, activeNation);
+  if (tool === 'district') return setOwner(p.p3 || id, activeNation);
+  if (tool === 'state') return setOwner(p.p || id, activeNation);
   if (tool === 'country') {
-    const a3 = f.properties.a3;
-    const pool = a3 === 'USA' && countiesOn ? cFeats : provFeatures;
-    for (const g of pool) if (g.properties.a3 === a3) setOwner(g.properties.id, activeNation);
+    for (const g of provFeatures) if (g.properties.a3 === p.a3) setOwner(g.properties.id, activeNation);
   }
-  if (tool === 'state') {
-    if (!f.properties.county) return setOwner(id, activeNation); // counties off: behaves like the brush
-    for (const g of cFeats) if (g.properties.st === f.properties.st) setOwner(g.properties.id, activeNation);
+  if (tool === 'continent') {
+    const c = continentOf(p.a3);
+    for (const g of provFeatures) if (continentOf(g.properties.a3) === c) setOwner(g.properties.id, activeNation);
   }
 }
 function endStroke() {
@@ -283,7 +353,7 @@ function endStroke() {
 }
 function provAt(x, y) {
   const el = document.elementFromPoint(x, y);
-  return el && el.__data__ && el.__data__.properties && el.parentNode === L.prov.node() ? el.__data__ : null;
+  return el && el.__data__ && el.__data__.properties && L.prov.node().contains(el) ? el.__data__ : null;
 }
 
 svg.on('pointerdown', e => {
@@ -292,13 +362,13 @@ svg.on('pointerdown', e => {
   const f = provAt(e.clientX, e.clientY);
   if (!f) return;
   if (tool === 'pick') {
-    const owner = snap().assign[f.properties.id];
+    const owner = ownerOf(f.properties, snap().assign);
     selectNation(owner || null);
     setTool('brush');
     return;
   }
   if (tool !== 'erase' && !activeNation) { flash('Add or select a nation first, then paint.', 2500); return; }
-  stroke = { snapId: snap().id, changes: new Map() };
+  stroke = { snapId: snap().id, changes: new Map(), done: new Set() };
   applyTool(f);
   e.preventDefault();
 });
@@ -314,7 +384,7 @@ window.addEventListener('blur', endStroke);
 function showHover(e, f) {
   const box = $('hover');
   if (!f || stroke) { box.hidden = true; return; }
-  const p = f.properties, owner = nationById(snap().assign[p.id]);
+  const p = f.properties, owner = nationById(ownerOf(p, snap().assign));
   box.innerHTML = `<b>${esc(p.n)}</b>${esc(p.t ? p.t + ', ' : '')}${esc(p.c)}` + (owner ? `<br>Held by <b style="display:inline">${esc(owner.name)}</b>` : '');
   const r = $('stage').getBoundingClientRect();
   let x = e.clientX - r.left + 14, y = e.clientY - r.top + 14;
@@ -341,42 +411,56 @@ let labelCache = null;
 function updateDerived() {
   if (!topo) return;
   const a = snap().assign;
-  const own = g => a[g.properties.id] || '';
-  // With counties on, the US states are hidden, so the border between a US state and a foreign
-  // province is drawn when any county of that state is held by a different nation than the neighbour.
-  const isUS = g => g.properties.a3 === 'USA';
-  const stOwners = new Map();
-  if (countiesOn) for (const g of cObj.geometries) {
-    const s = g.properties.st; (stOwners.get(s) || stOwners.set(s, new Set()).get(s)).add(own(g));
+  const own = g => ownerOf(g.properties, a) || '';
+  const hidden = g => levelOf(g.properties.a3) > 2;
+
+  // Owners found inside each province whose country is shown at district level (memoised).
+  const inside = new Map();
+  for (const a3 in detail) {
+    const lv = levelOf(a3), l = detail[a3][lv];
+    if (lv > 2 && l) for (const g of l.obj.geometries) {
+      const k = g.properties.p;
+      (inside.get(k) || inside.set(k, new Set()).get(k)).add(own(g));
+    }
   }
-  const usBorder = (us, other) => {
-    const owners = stOwners.get(cStateByName.get(us.properties.n));
-    if (!owners) return false;
-    const o = own(other);
-    for (const v of owners) if (v !== o) return true;
-    return false;
+  const memo = new Map();
+  const owners = g => {
+    let s = memo.get(g);
+    if (!s) { s = hidden(g) && inside.get(g.properties.id) || new Set([own(g)]); memo.set(g, s); }
+    return s;
   };
+  const only = s => (s.size === 1 ? s.values().next().value : null);
   const keep = (x, y) => {
     if (x === y) return false;
-    if (!countiesOn || (!isUS(x) && !isUS(y))) return own(x) !== own(y);
-    if (isUS(x) && isUS(y)) return false;
-    return isUS(x) ? usBorder(x, y) : usBorder(y, x);
+    const hx = hidden(x), hy = hidden(y);
+    if (!hx && !hy) return own(x) !== own(y);
+    if (hx && hy && x.properties.a3 === y.properties.a3) return false; // the finer layer draws these
+    const ox = only(owners(x)), oy = only(owners(y));
+    return ox === null || oy === null || ox !== oy;
   };
-  L.natb.attr('d', geoPath(topojson.mesh(topo, provObj, keep))
-    + (countiesOn ? geoPath(topojson.mesh(cTopo, cObj, (x, y) => x !== y && own(x) !== own(y))) : ''));
+  let d = geoPath(topojson.mesh(topo, provObj, keep)) || '';
+  for (const a3 in detail) {
+    const lv = levelOf(a3), l = detail[a3][lv];
+    if (lv > 2 && l) d += geoPath(topojson.mesh(l.topo, l.obj, (x, y) => x !== y && own(x) !== own(y))) || '';
+  }
+  L.natb.attr('d', d);
 
   // Labels: one per nation, on its largest contiguous piece, sized to fit.
-  const byNation = new Map(), byNationC = new Map();
   const add = (m, o, g) => (m.get(o) || m.set(o, []).get(o)).push(g);
-  for (const g of provObj.geometries) { const o = own(g); if (o && !(countiesOn && g.properties.a3 === 'USA')) add(byNation, o, g); }
-  if (countiesOn) for (const g of cObj.geometries) { const o = own(g); if (o) add(byNationC, o, g); }
+  const sources = [{ t: topo, m: new Map() }];
+  for (const g of provObj.geometries) { if (hidden(g)) continue; const o = own(g); if (o) add(sources[0].m, o, g); }
+  for (const a3 in detail) {
+    const lv = levelOf(a3), l = detail[a3][lv];
+    if (lv < 3 || !l) continue;
+    const s = { t: l.topo, m: new Map() };
+    for (const g of l.obj.geometries) { const o = own(g); if (o) add(s.m, o, g); }
+    sources.push(s);
+  }
   const data = [];
   for (const n of sc().nations) {
-    const geoms = byNation.get(n.id), cg = byNationC.get(n.id);
-    if (!geoms && !cg) continue;
     const polys = [];
-    if (geoms) polys.push(...topojson.merge(topo, geoms).coordinates);
-    if (cg) polys.push(...topojson.merge(cTopo, cg).coordinates);
+    for (const s of sources) { const gs = s.m.get(n.id); if (gs) polys.push(...topojson.merge(s.t, gs).coordinates); }
+    if (!polys.length) continue;
     let best = null, bestArea = 0;
     for (const poly of polys) {
       const p = { type: 'Polygon', coordinates: poly }, ar = geoPath.area(p);
@@ -424,7 +508,7 @@ function renderTimeline() {
   $('snapTicks').innerHTML = ticks;
 }
 function counts() {
-  const c = {}; for (const v of Object.values(snap().assign)) c[v] = (c[v] || 0) + 1; return c;
+  const c = {}; for (const v of Object.values(snap().assign)) if (v !== '-') c[v] = (c[v] || 0) + 1; return c;
 }
 function renderNations() {
   const s = sc(), c = counts();
@@ -531,8 +615,7 @@ $('resetView').onclick = () => svg.transition().duration(400).call(zoom.transfor
 
 $('projSelect').value = settings.projection;
 $('projSelect').onchange = e => { settings.projection = e.target.value; saveSettings(); svg.call(zoom.transform, d3.zoomIdentity); if (topo) layout(); };
-$('optCounties').checked = settings.counties;
-$('optCounties').onchange = e => { settings.counties = e.target.checked; saveSettings(); setCounties(e.target.checked); };
+$('detailList').onchange = e => { const s = e.target.closest('select'); if (s) setLevel(s.dataset.a3, +s.value); };
 [['optLabels', 'labels'], ['optProv', 'prov'], ['optCountries', 'countries'], ['optNationBorders', 'natb'], ['optGrat', 'grat']].forEach(([el, key]) => {
   $(el).checked = settings[key];
   $(el).onchange = e => { settings[key] = e.target.checked; saveSettings(); applyLayerVisibility(); };
@@ -547,7 +630,7 @@ window.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); $('redoBtn').click(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'Space') { e.preventDefault(); if (!spaceDown) { spaceDown = true; svg.classed('panning', true); } return; }
-  const map = { b: 'brush', h: 'pan', c: 'country', s: 'state', e: 'erase', i: 'pick' };
+  const map = { b: 'brush', h: 'pan', d: 'district', s: 'state', c: 'country', n: 'continent', e: 'erase', i: 'pick' };
   if (map[k]) setTool(map[k]);
   if (k === '0') $('resetView').click();
 });

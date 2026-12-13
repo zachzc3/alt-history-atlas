@@ -66,3 +66,7 @@ label.row select { flex: 1; }
   #sidebar { width: 100%; border-right: 0; }
   #stage { min-height: 70vh; }
 }
+
+#detailList { max-height: 220px; overflow-y: auto; }
+.drow { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 3px 0; font-size: 13px; }
+.drow select { width: 62%; }

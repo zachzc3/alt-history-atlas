@@ -78,7 +78,8 @@
     <label class="check"><input type="checkbox" id="optCountries" checked> Modern country borders</label>
     <label class="check"><input type="checkbox" id="optNationBorders" checked> Bold nation borders</label>
     <label class="check"><input type="checkbox" id="optGrat"> Graticule</label>
-    <label class="check"><input type="checkbox" id="optCounties"> US counties (replaces US states)</label>
+    <div class="muted" style="margin-top:8px">Detail level per country (admin level 3 / 4):</div>
+    <div id="detailList"><span class="muted">Loading…</span></div>
   </section>
 
   <section>
@@ -107,9 +108,11 @@
 <main id="stage">
   <div id="toolbar">
     <button data-tool="pan" class="tool" title="Hand: drag to move the map (H)">Hand</button>
-    <button data-tool="brush" class="tool active" title="Brush: paint provinces (B)">Brush</button>
+    <button data-tool="brush" class="tool active" title="Brush: paint the unit under the cursor, at whatever detail level is shown (B)">Brush</button>
+    <button data-tool="district" class="tool" title="Fill a whole district / county, including its sub-districts (D)">District</button>
+    <button data-tool="state" class="tool" title="Fill a whole state / province (S)">Province</button>
     <button data-tool="country" class="tool" title="Fill a whole modern country (C)">Country</button>
-    <button data-tool="state" class="tool" title="Fill a whole US state's counties (S)">State</button>
+    <button data-tool="continent" class="tool" title="Fill a whole continent (N)">Continent</button>
     <button data-tool="erase" class="tool" title="Eraser (E)">Eraser</button>
     <button data-tool="pick" class="tool" title="Pick the nation under the cursor (I)">Picker</button>
     <span class="sep"></span>
