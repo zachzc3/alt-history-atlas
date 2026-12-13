@@ -4,66 +4,125 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alt History Atlas</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <aside id="sidebar">
-  <h1>🗺️ Alt History Atlas</h1>
+  <header>
+    <h1>Alt History Atlas</h1>
+    <p class="muted">Paint provinces, track eras, keep your timelines organized.</p>
+  </header>
 
   <section>
     <h2>Scenario</h2>
     <div class="row">
-      <select id="scenarioSelect"></select>
-      <button id="newScenario" title="New scenario">＋</button>
-      <button id="delScenario" title="Delete scenario">🗑</button>
+      <select id="scenarioSelect" aria-label="Scenario"></select>
+      <button id="newScenario" title="New scenario">New</button>
+      <button id="dupScenario" title="Duplicate scenario">Copy</button>
+      <button id="delScenario" title="Delete scenario" class="danger">Delete</button>
     </div>
-    <input id="scenarioName" placeholder="Scenario name">
-    <textarea id="scenarioPod" rows="3" placeholder="Point of divergence / notes (e.g. 'Rome never falls in 476…')"></textarea>
+    <input id="scenarioName" placeholder="Scenario name" aria-label="Scenario name">
+    <textarea id="scenarioPod" rows="3" placeholder="Point of divergence: what changed, and when?" aria-label="Point of divergence"></textarea>
   </section>
 
   <section>
     <h2>Timeline</h2>
     <div class="row">
-      <input type="range" id="snapSlider" min="0" max="0" value="0">
+      <button id="playBtn" title="Play through snapshots">▶</button>
+      <input type="range" id="snapSlider" min="0" max="0" value="0" aria-label="Snapshot">
     </div>
+    <div id="snapTicks"></div>
     <div class="row">
-      <input id="snapYear" type="number" placeholder="Year" style="width:80px">
-      <input id="snapLabel" placeholder="Label (e.g. Treaty of …)">
+      <input id="snapYear" type="number" placeholder="Year" aria-label="Year" class="year">
+      <input id="snapLabel" placeholder="Era / event (e.g. Treaty of Vienna)" aria-label="Snapshot label">
     </div>
+    <textarea id="snapNotes" rows="3" placeholder="What happened in this era?" aria-label="Snapshot notes"></textarea>
     <div class="row">
-      <button id="addSnap">Add snapshot (copy current)</button>
-      <button id="delSnap" title="Delete snapshot">🗑</button>
+      <button id="addSnap" title="Copies this map into a new, later snapshot">+ Next snapshot</button>
+      <button id="delSnap" class="danger">Delete snapshot</button>
     </div>
-    <div id="snapInfo" class="muted"></div>
   </section>
 
   <section>
-    <h2>Nations <span class="muted">(click one, then click the map)</span></h2>
+    <h2>Nations</h2>
     <div id="nationList"></div>
     <div class="row">
-      <input id="nationName" placeholder="New nation name">
-      <input id="nationColor" type="color" value="#c0392b">
+      <input id="nationName" placeholder="New nation name" aria-label="New nation name">
+      <input id="nationColor" type="color" value="#c0392b" aria-label="Nation colour">
       <button id="addNation">Add</button>
     </div>
-    <p class="muted">Click a country to assign it. Hold <b>Shift</b> and move the mouse to paint. Pick “Eraser” to clear.</p>
+    <div id="nationEdit" hidden>
+      <div class="row">
+        <input id="neName" aria-label="Nation name">
+        <input id="neColor" type="color" aria-label="Nation colour">
+      </div>
+      <textarea id="neNotes" rows="3" placeholder="Government, ruler, history, lore…" aria-label="Nation notes"></textarea>
+      <div class="row"><span id="neStats" class="muted"></span><button id="neDelete" class="danger">Delete nation</button></div>
+    </div>
   </section>
 
   <section>
-    <h2>Data</h2>
-    <div class="row">
-      <button id="exportBtn">Export JSON</button>
-      <button id="importBtn">Import JSON</button>
-      <input id="importFile" type="file" accept=".json" hidden>
-    </div>
-    <div class="row"><button id="pngBtn">Copy map tips</button></div>
-    <p class="muted">Autosaved in your browser. Export to back up or commit to GitHub.</p>
+    <h2>Map</h2>
+    <label class="row">Projection
+      <select id="projSelect">
+        <option value="winkel3">Winkel Tripel</option>
+        <option value="robinson">Robinson</option>
+        <option value="equalEarth">Equal Earth</option>
+        <option value="miller">Miller</option>
+        <option value="equirect">Equirectangular</option>
+        <option value="mercator">Mercator</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="optLabels" checked> Nation labels</label>
+    <label class="check"><input type="checkbox" id="optProv" checked> Province borders</label>
+    <label class="check"><input type="checkbox" id="optCountries" checked> Modern country borders</label>
+    <label class="check"><input type="checkbox" id="optNationBorders" checked> Bold nation borders</label>
+    <label class="check"><input type="checkbox" id="optGrat"> Graticule</label>
   </section>
-  <div id="status" class="muted">Loading borders…</div>
-</aside>
-<div id="map"></div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <section>
+    <h2>Save &amp; share</h2>
+    <div class="row wrap">
+      <button id="pngBtn">Export PNG</button>
+      <button id="svgBtn">Export SVG</button>
+      <button id="exportBtn">Export scenario</button>
+      <button id="importBtn">Import</button>
+      <input id="importFile" type="file" accept=".json,application/json" hidden>
+    </div>
+    <p class="muted">Saved in this browser automatically. Export scenarios to back them up or put them on GitHub.</p>
+  </section>
+
+  <section>
+    <h2>Controls</h2>
+    <ul class="muted keys">
+      <li><b>Click / drag</b> paint with the current tool</li>
+      <li><b>Scroll</b> zoom · <b>right-drag</b> or <b>Space+drag</b> pan</li>
+      <li><b>B</b> brush · <b>C</b> whole country · <b>E</b> eraser · <b>I</b> pick nation</li>
+      <li><b>Ctrl+Z / Ctrl+Y</b> undo / redo · <b>0</b> reset view</li>
+    </ul>
+  </section>
+</aside>
+
+<main id="stage">
+  <div id="toolbar">
+    <button data-tool="brush" class="tool active" title="Brush: paint provinces (B)">Brush</button>
+    <button data-tool="country" class="tool" title="Fill a whole modern country (C)">Country</button>
+    <button data-tool="erase" class="tool" title="Eraser (E)">Eraser</button>
+    <button data-tool="pick" class="tool" title="Pick the nation under the cursor (I)">Picker</button>
+    <span class="sep"></span>
+    <button id="undoBtn" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="redoBtn" title="Redo (Ctrl+Y)">Redo</button>
+    <button id="resetView" title="Reset view (0)">Reset view</button>
+    <span id="activeChip"></span>
+  </div>
+  <svg id="map" role="img" aria-label="World map"></svg>
+  <div id="hover" hidden></div>
+  <div id="status">Loading map data…</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-geo-projection@4.0.0/dist/d3-geo-projection.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
