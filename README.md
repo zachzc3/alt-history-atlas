@@ -2,6 +2,8 @@
 
 A browser map editor for alternate-history scenarios. Paint real-world provinces into your own nations, step through eras on a timeline, and keep your notes next to the map.
 
+Companion site: [Empire Revival](https://zachzc3.github.io/empire-revival/) adds up what any state on these maps would hold today: population, GDP, religion and military power.
+
 ## Features
 
 - **Province-level base map**: all 4,596 first-level regions (states, provinces, oblasts…) from Natural Earth, with modern country borders, coastlines and lakes.
