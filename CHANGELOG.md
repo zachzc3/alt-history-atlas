@@ -2,6 +2,10 @@
 
 Alt History Atlas is a free, browser-based map editor for alternate history. Live at https://zachzc3.github.io/alt-history-atlas/.
 
+## 1861 Germany from the 1815 map
+
+- On the 1861 map, German and Polish lands now come from the 1815 source map (Kraków to Austria) instead of rules applied to 1871, so Hanover, Hesse, Holstein and the other German states appear with their real borders.
+
 ## 1. A province-level map editor (Dec 12, 2026)
 
 The first version from another tool showed only countries and had never been tested, so the editor was rebuilt from scratch.

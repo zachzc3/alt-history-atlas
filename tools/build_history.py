@@ -461,6 +461,7 @@ FIXES = {
 }
 
 # ------------------------------------------------------------------ build
+KRAKOW = {'Republic of Kraków': 'Austrian Empire'}
 snapshots, built = [], {}
 now = modern()
 for key, year, fname, label, notes in MILESTONES:
@@ -499,6 +500,13 @@ for key, year, fname, label, notes in MILESTONES:
         b, rg, rn, par = from_file('1938')
         base, rgeoms = list(b), (rg, rn)
         owners = derive_1939(FIXES['1938'](b))
+    if key == '1861':
+        # German and Polish borders barely moved from 1815 to 1864, and the 1815 map is real source data,
+        # so take those lands from it rather than from rules on the 1871 map (Krakow went to Austria in 1846)
+        o1815 = built['1815']
+        for i, p in enumerate(provs):
+            if p['a3'] in ('DEU', 'POL'):
+                owners[i] = KRAKOW.get(o1815[i], o1815[i])
     built[key] = owners
     for i, p in enumerate(provs):  # Antarctica stays blank
         if p['a3'] == 'ATA':
@@ -507,6 +515,10 @@ for key, year, fname, label, notes in MILESTONES:
     if base is not None:
         g_, n_ = (geoms, names) if geoms else rgeoms
         detail = refine(base, owners, g_, n_)
+        if key == '1861':
+            d1815 = next(x for x in snapshots if x['key'] == '1815')['detail']
+            detail = {d: v for d, v in detail.items() if not d.startswith(('DEU-', 'POL-'))}
+            detail.update({d: KRAKOW.get(v, v) for d, v in d1815.items() if d.startswith(('DEU-', 'POL-'))})
         print('  refined', len(detail), 'districts', flush=True)
     snapshots.append({'key': key, 'year': year, 'label': label, 'notes': notes, 'owners': owners, 'detail': detail,
                       'parents': suffix_parents(owners + [o for o in detail.values() if o], par),
