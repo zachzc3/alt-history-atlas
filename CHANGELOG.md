@@ -52,6 +52,12 @@ The atlas now has 33 maps:
 - **Sharper history borders**: where a real border cut through a modern province, the history maps used to give the whole province to one side. Now the districts on each side get the right owner, so borders such as the partitions of Poland, Native nations in 1492 and 1700 North America, and the 1914 Balkans follow district lines. Countries with such borders switch to district view automatically (marked *auto* under Map), and you can still switch them back.
 - **Population estimates**: each nation shows its estimated population, and hovering a province shows its own. On maps dated in the past, figures are scaled to that year (1914 gives about 1.8 billion people worldwide, 1492 about 425 million). They also work on HOI4 and EU5 maps.
 
+## 7. Districts for 74 more countries (Dec 14, 2026)
+
+- District layers for 74 more countries (149 in all), most of them in Africa, the Middle East, Central America, the Caribbean and Asia: Ghana, Mali, Nicaragua, Cuba, Yemen, Nepal, Taiwan, North Korea, Georgia, Armenia, Albania, Cyprus and more.
+- The history maps use them: where a border cuts through a province in those countries, the districts on each side now get their own owner. Pre-1900 maps gain the most (1861 went from 714 refined districts to 1,292), and small states such as the Mosquito Coast now show up.
+- Existing state numbers stay the same, so links to a state on a history map keep working; new states are added at the end.
+
 ## How accurate the history maps are
 
 - Borders come from the open historical-basemaps dataset (GPL-3.0). Each modern province goes to whichever state covered most of it, or district by district where a border cuts through it, so borders follow today's province and district lines and are approximate.
