@@ -97,7 +97,14 @@ let continents = {}, detailIndex = {};
 const detail = {};            // a3 -> { 3: layer, 4: layer }; layer = { topo, obj, feats, els, mesh }
 const childrenOf = new Map(); // unit id -> ids of the finer units inside it
 const groups = {};            // level -> <g> holding that level's paths
-const levelOf = a3 => settings.detail[a3] || 2;
+// Level actually on screen per country (3/4 = district layers). The wanted level is the user's choice
+// for that country, else whatever the map needs: a map with district-level owners in a country shows
+// that country's districts automatically (the history atlas uses this for borders that cut provinces).
+let shownLevels = {}, autoLevels = {};
+const failedLayers = new Set();
+const levelOf = a3 => shownLevels[a3] || 2;
+const wantLevel = a3 => (curBase !== 'world' || failedLayers.has(a3) ? 2 : settings.detail[a3] ?? autoLevels[a3] ?? 2);
+let popTable = null;
 let projection, geoPath, H = 1000;
 const svg = d3.select('#map');
 svg.append('style').text(MAP_CSS);
@@ -274,6 +281,7 @@ async function switchBase(key) {
   for (const k in baseCache) baseCache[k].g.style.display = k === key ? '' : 'none';
   curBase = key;
   ({ topo, provObj, feats: provFeatures, els: pathEls, meshes } = b);
+  refreshLevels();
   layout();
   repaintAll();
   flash(`${BASES[key].label}: ${provFeatures.length.toLocaleString()} provinces`, 2500);
@@ -282,12 +290,11 @@ async function switchBase(key) {
 // ---------------------------------------------------------------- admin levels 3 and 4 (on demand)
 async function initDetail() {
   const getJSON = u => fetch(u).then(r => (r.ok ? r.json() : {})).catch(() => ({}));
-  [detailIndex, continents] = await Promise.all([getJSON('data/admin/index.json'), getJSON('data/continents.json')]);
+  [detailIndex, continents, popTable] = await Promise.all([getJSON('data/admin/index.json'), getJSON('data/continents.json'), getJSON('data/population.json')]);
+  if (!popTable || !popTable.regions) popTable = null;
+  for (const a3 of Object.keys(settings.detail)) if (!detailIndex[a3]) delete settings.detail[a3];
   renderDetailList();
-  for (const a3 of Object.keys(settings.detail)) {
-    if (!detailIndex[a3]) { delete settings.detail[a3]; continue; }
-    await setLevel(a3, settings.detail[a3], true);
-  }
+  repaintAll(); renderNations();
 }
 
 async function loadLayer(a3, lv) {
@@ -308,40 +315,77 @@ async function loadLayer(a3, lv) {
     return el;
   });
   detail[a3][lv] = { topo: t, obj, feats, els, mesh: topojson.mesh(t, obj), centers: null };
+  if (geoPath) els.forEach((el, i) => el.setAttribute('d', geoPath(feats[i]) || ''));
 }
 
 function layoutDetail() {
-  let d = '';
   for (const a3 in detail) for (const lv in detail[a3]) {
     const l = detail[a3][lv];
     l.els.forEach((el, i) => el.setAttribute('d', geoPath(l.feats[i]) || ''));
-    if (levelOf(a3) === +lv) d += geoPath(l.mesh) || '';
   }
+  drawDetailMesh();
+}
+function drawDetailMesh() {
+  let d = '';
+  for (const a3 in shownLevels) { const l = detail[a3] && detail[a3][shownLevels[a3]]; if (l) d += geoPath(l.mesh) || ''; }
   L.cntyb.attr('d', d);
 }
 
-async function setLevel(a3, lv, quiet) {
-  if (lv > 2) {
-    try {
-      flash(`Loading ${detailIndex[a3].name} detail…`, 0);
-      for (let k = 3; k <= lv; k++) await loadLayer(a3, k);
-    } catch (err) { flash('Could not load that layer (it needs internet and a web server).', 5000); lv = 2; }
+// Bring the shown levels in line with the wanted ones, loading layers as needed (in the background).
+let levelJob = null;
+function refreshLevels() {
+  if (!topo || !Object.keys(detailIndex).length) return;
+  autoLevels = {};
+  if (curBase === 'world') for (const k in snap().assign) {
+    const m = /^([A-Z]{3})-([34])-/.exec(k);
+    if (m && detailIndex[m[1]]) autoLevels[m[1]] = Math.max(autoLevels[m[1]] || 2, +m[2]);
   }
-  if (lv > 2) settings.detail[a3] = lv; else delete settings.detail[a3];
-  saveSettings();
-  pathEls.forEach((el, i) => { if (provFeatures[i].properties.a3 === a3) el.style.pointerEvents = lv > 2 ? 'none' : ''; });
-  for (const k of [3, 4]) if (detail[a3] && detail[a3][k]) detail[a3][k].els.forEach(el => { el.style.display = lv === k ? '' : 'none'; });
-  layoutDetail();
-  repaintAll();
+  const want = {}, missing = [];
+  for (const a3 in detailIndex) {
+    const lv = wantLevel(a3);
+    if (lv < 3) continue;
+    let ok = true;
+    for (let k = 3; k <= lv; k++) if (!(detail[a3] && detail[a3][k])) ok = false;
+    if (ok) want[a3] = lv; else missing.push([a3, lv]);
+  }
+  if (missing.length && !levelJob) {
+    levelJob = (async () => {
+      const names = missing.map(([a3]) => detailIndex[a3].name);
+      flash(`Loading district detail: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` and ${names.length - 4} more` : ''}…`, 0);
+      for (const [a3, lv] of missing) {
+        try { for (let k = 3; k <= lv; k++) await loadLayer(a3, k); }
+        catch { failedLayers.add(a3); }
+      }
+      levelJob = null;
+      flash(failedLayers.size ? 'Some district layers could not be loaded (they need a web server and internet).' : 'District detail loaded', 2500);
+      repaintAll(); renderNations();
+    })();
+  }
+  const same = Object.keys(want).length === Object.keys(shownLevels).length && Object.keys(want).every(k => shownLevels[k] === want[k]);
+  if (same) return;
+  shownLevels = want;
+  if (baseCache.world) baseCache.world.els.forEach((el, i) => { el.style.pointerEvents = shownLevels[baseCache.world.feats[i].properties.a3] ? 'none' : ''; });
+  for (const a3 in detail) for (const k in detail[a3]) {
+    const on = shownLevels[a3] === +k ? '' : 'none';
+    detail[a3][k].els.forEach(el => { el.style.display = on; });
+  }
+  drawDetailMesh();
   renderDetailList();
-  if (!quiet) flash(lv > 2 ? `${detailIndex[a3].name}: ${detailIndex[a3].levels.find(x => x.level === lv).label.toLowerCase()} shown` : `${detailIndex[a3].name}: provinces shown`, 3000);
+}
+
+function setLevel(a3, lv) {
+  failedLayers.delete(a3);
+  if (lv === (autoLevels[a3] || 2)) delete settings.detail[a3]; else settings.detail[a3] = lv;
+  saveSettings();
+  repaintAll(); renderNations();
+  if (!levelJob) flash(lv > 2 ? `${detailIndex[a3].name}: ${detailIndex[a3].levels.find(x => x.level === lv).label.toLowerCase()} shown` : `${detailIndex[a3].name}: provinces shown`, 3000);
 }
 
 function renderDetailList() {
   const keys = Object.keys(detailIndex).sort((x, y) => detailIndex[x].name.localeCompare(detailIndex[y].name));
   $('detailList').innerHTML = keys.map(a3 => {
-    const d = detailIndex[a3], cur = levelOf(a3);
-    return `<label class="drow"><span>${esc(d.name)}</span><select data-a3="${a3}"><option value="2"${cur === 2 ? ' selected' : ''}>Provinces</option>` +
+    const d = detailIndex[a3], cur = levelOf(a3), auto = settings.detail[a3] === undefined && cur > 2;
+    return `<label class="drow"${auto ? ' title="Shown automatically: this map has borders inside its provinces"' : ''}><span>${esc(d.name)}${auto ? ' <i class="auto">auto</i>' : ''}</span><select data-a3="${a3}"><option value="2"${cur === 2 ? ' selected' : ''}>Provinces</option>` +
       d.levels.map(l => `<option value="${l.level}"${cur === l.level ? ' selected' : ''}>${esc(l.label)} (${l.count.toLocaleString()})</option>`).join('') +
       '</select></label>';
   }).join('');
@@ -360,11 +404,13 @@ async function initHistory() {
   const nations = atlas.nations.map((n, i) => ({ id: 'h' + (i + 1), name: n.name, color: n.color, notes: n.parent ? `Part of, or ruled by: ${n.parent}` : '' }));
   history = {
     id: HIST_ID, builtin: true, name: 'Real-world history (built-in)',
-    pod: 'Real borders at milestone dates, snapped to modern provinces, so they are approximate. Turn on "True historical borders" under Map to compare.\n\nSources: historical-basemaps by A. Ourednik (GPL-3.0), Natural Earth, flags from Wikimedia Commons and flag-icons.',
+    pod: 'Real borders at milestone dates, snapped to modern provinces, or to districts where a border cuts through a province (in 75 countries), so they are approximate. Turn on "True historical borders" under Map to compare.\n\nSources: historical-basemaps by A. Ourednik (GPL-3.0), Natural Earth, flags from Wikimedia Commons and flag-icons.',
     nations,
     snapshots: atlas.snapshots.map(sn => {
       const assign = {};
       sn.owners.forEach((o, i) => { if (o) assign[atlas.provIds[i]] = 'h' + o; });
+      for (const [lay, arr] of Object.entries(sn.detail || {})) // district owners: [number, nation, ...]
+        for (let k = 0; k < arr.length; k += 2) assign[`${lay}-${String(arr[k]).padStart(4, '0')}`] = arr[k + 1] ? 'h' + arr[k + 1] : '-';
       const flags = {};
       for (const k in sn.flags || {}) flags['h' + k] = sn.flags[k];
       return { id: 'hs-' + sn.key, key: sn.key, ref: sn.source.startsWith('historical-basemaps') ? sn.key : null, year: sn.year, label: sn.label, notes: `${sn.notes}${sn.notes ? '\n\n' : ''}Source: ${sn.source}.`, assign, flags };
@@ -498,6 +544,7 @@ function paintEl(id, a) {
   if (el) el.setAttribute('fill', fillFor(featById.get(id), a));
 }
 function repaintAll() {
+  refreshLevels();
   const a = snap().assign;
   const paint = el => el.setAttribute('fill', fillFor(el.__data__, a));
   pathEls.forEach(paint);
@@ -685,7 +732,9 @@ function showHover(e, f) {
   const box = $('hover');
   if (!f || stroke) { box.hidden = true; return; }
   const p = f.properties, owner = nationById(ownerOf(p, snap().assign));
-  box.innerHTML = `<b>${esc(p.n)}</b>${esc(p.t ? p.t + ', ' : '')}${esc(p.c)}` + (owner ? `<br>Held by <b style="display:inline">${esc(owner.name)}</b>` : '');
+  const pp = p.pop ? popOf(p, snapYear()) : 0;
+  box.innerHTML = `<b>${esc(p.n)}</b>${esc(p.t ? p.t + ', ' : '')}${esc(p.c)}` + (owner ? `<br>Held by <b style="display:inline">${esc(owner.name)}</b>` : '') +
+    (pp ? `<br><span class="muted">Population ≈ ${fmtPop(pp)}${snapYear() !== null && popTable && snapYear() < popTable.now ? ' in ' + snapYear() : ''}</span>` : '');
   const r = $('stage').getBoundingClientRect();
   let x = e.clientX - r.left + 14, y = e.clientY - r.top + 14;
   box.hidden = false;
@@ -826,6 +875,49 @@ function renderTimeline() {
     : `<span style="left:50%">1 snapshot</span>`;
   $('snapTicks').innerHTML = ticks;
 }
+// ---------------------------------------------------------------- population estimates
+// Every unit carries "pop" (around 2019). For an earlier snapshot year it is scaled by its world
+// region's growth since then (Maddison's regional series, data/population.json).
+const snapYear = () => { const y = parseInt(snap().year, 10); return Number.isFinite(y) ? y : null; };
+function popFactor(a3, year) {
+  if (!popTable || year === null || year >= popTable.now) return 1;
+  const r = popTable.regions[popTable.a3[a3]] || popTable.regions.oas;
+  const ys = [...popTable.years, popTable.now], vs = [...r.pop, r.now];
+  const y = Math.max(ys[0], year);
+  let i = 0;
+  while (i < ys.length - 2 && y > ys[i + 1]) i++;
+  const t = (y - ys[i]) / (ys[i + 1] - ys[i]);
+  return Math.exp(Math.log(vs[i]) + t * (Math.log(vs[i + 1]) - Math.log(vs[i]))) / r.now;
+}
+const popOf = (p, year) => (p.pop || 0) * popFactor(p.a3, year);
+function nationPops() {
+  const a = snap().assign, year = snapYear(), out = {}, fac = new Map();
+  if (!provFeatures) return out;
+  const add = p => {
+    if (!p.pop) return;
+    const o = ownerOf(p, a);
+    if (!o) return;
+    let f = fac.get(p.a3);
+    if (f === undefined) { f = popFactor(p.a3, year); fac.set(p.a3, f); }
+    out[o] = (out[o] || 0) + p.pop * f;
+  };
+  for (const f of provFeatures) if (!(curBase === 'world' && levelOf(f.properties.a3) > 2)) add(f.properties);
+  for (const a3 in activeDetail()) { const l = detail[a3][levelOf(a3)]; if (levelOf(a3) > 2 && l) l.feats.forEach(f => add(f.properties)); }
+  return out;
+}
+function fmtPop(n) {
+  if (!n) return '0';
+  if (n >= 1e9) return (n / 1e9).toFixed(n >= 1e10 ? 1 : 2) + 'B';
+  if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e8 ? 0 : 1) + 'M';
+  if (n >= 1e3) return Math.round(n / 1e3) + 'K';
+  return String(Math.round(n));
+}
+const popYearNote = () => {
+  const y = snapYear();
+  if (!popTable) return '';
+  return y !== null && y < popTable.now ? `Population estimated for ${y < 1000 ? 'AD ' + Math.max(1, y) : y}` : 'Population around 2019';
+};
+
 function counts() {
   const c = {}; for (const v of Object.values(snap().assign)) if (v !== '-') c[v] = (c[v] || 0) + 1; return c;
 }
@@ -833,8 +925,11 @@ function renderNations() {
   const s = sc(), c = counts(), sn = snap(), ro = readOnly();
   if (activeNation && !nationById(activeNation)) activeNation = null;
   // The built-in atlas has ~1000 nations over all eras: list only the ones on this map, biggest first.
-  const list = ro ? s.nations.filter(n => c[n.id]).sort((a, b) => c[b.id] - c[a.id]) : s.nations;
+  const pops = nationPops(), hasPop = !!popTable && Object.keys(pops).length > 0;
+  const list = ro ? s.nations.filter(n => c[n.id]).sort((a, b) => (pops[b.id] || 0) - (pops[a.id] || 0) || c[b.id] - c[a.id]) : s.nations;
+  const total = Object.values(pops).reduce((x, y) => x + y, 0);
   $('nationList').innerHTML = (ro ? `<div class="ro-note">${list.length} states on this map. Read-only: branch it to edit.</div>` : '') +
+    (hasPop ? `<div class="pop-note" title="Rough estimate: province census figures, scaled back in time by world region (Maddison)">${popYearNote()} · ${fmtPop(total)} in all</div>` : '') +
     (list.length ? list.map(n => {
       const f = flagOf(n, sn);
       return `
@@ -842,7 +937,7 @@ function renderNations() {
       <span class="sw" style="background:${esc(n.color)}"></span>
       ${f ? `<img class="fl" src="${esc(flagHref(f))}" alt="" loading="lazy">` : ''}
       <span class="nm">${esc(n.name)}</span>
-      <span class="cnt">${c[n.id] || 0}</span>
+      <span class="cnt" title="${c[n.id] || 0} provinces painted${hasPop ? ' · about ' + Math.round(pops[n.id] || 0).toLocaleString() + ' people' : ''}">${hasPop ? fmtPop(pops[n.id]) : c[n.id] || 0}</span>
     </div>`;
     }).join('') : '<div class="empty">No nations yet. Add one below, then paint it onto the map.</div>');
 
@@ -857,7 +952,7 @@ function renderNations() {
     $('neFlagImg').hidden = !f;
     if (f) $('neFlagImg').src = flagHref(f);
     const inSnaps = s.snapshots.filter(x => Object.values(x.assign).includes(n.id)).length;
-    $('neStats').textContent = `${c[n.id] || 0} provinces here · in ${inSnaps}/${s.snapshots.length} snapshots`;
+    $('neStats').textContent = `${c[n.id] || 0} provinces here${hasPop ? ` · about ${fmtPop(pops[n.id])} people` : ''} · in ${inSnaps}/${s.snapshots.length} snapshots`;
   }
   $('activeChip').innerHTML = ro ? 'Real-history map (read-only)' : tool === 'erase' ? 'Erasing'
     : n ? `Painting <span class="sw" style="background:${esc(n.color)}"></span> ${esc(n.name)}` : 'No nation selected';

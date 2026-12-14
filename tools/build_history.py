@@ -10,10 +10,11 @@ Usage:
   natural-earth folder: ne_10m_admin_1_states_provinces.geojson
   historical-basemaps:  world_<year>.geojson from https://github.com/aourednik/historical-basemaps (GPL-3.0)
 """
-import colorsys, hashlib, json, os, re, sys
+import colorsys, glob, hashlib, json, os, re, sys
 import topojson as tp
 from shapely import force_2d
-from shapely.geometry import shape
+from shapely.geometry import Polygon, shape
+from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 NE, HIST = sys.argv[1], sys.argv[2]
@@ -368,6 +369,90 @@ def cold_war_blocs():
     return apply(out, [(allies, 'Western treaty allies'), (other_red, 'Other communist states'), (nato, 'NATO'), (warsaw, 'Warsaw Pact')])
 
 
+# ------------------------------------------------------------------ district-level refinement
+# Where a historical border cuts through a modern province, its districts (data/admin/*-3) are given
+# owners of their own, so the border follows district lines instead of the province edge.
+def decode_units(path):
+    t = json.load(open(path, encoding='utf-8'))
+    sc_, tr = t['transform']['scale'], t['transform']['translate']
+    arcs = []
+    for arc in t['arcs']:
+        x = y = 0
+        pts = []
+        for dx, dy in arc:
+            x += dx; y += dy
+            pts.append((x * sc_[0] + tr[0], y * sc_[1] + tr[1]))
+        arcs.append(pts)
+
+    def ring(idxs):
+        pts = []
+        for i in idxs:
+            a = arcs[i] if i >= 0 else arcs[~i][::-1]
+            pts.extend(a if not pts else a[1:])
+        return pts
+    out = []
+    for g in t['objects']['u']['geometries']:
+        polys = [g['arcs']] if g['type'] == 'Polygon' else g['arcs'] if g['type'] == 'MultiPolygon' else []
+        parts = []
+        for rings in polys:
+            try:
+                parts.append(Polygon(ring(rings[0]), [ring(r) for r in rings[1:]]).buffer(0))
+            except Exception:
+                pass
+        if parts:
+            out.append((g['properties']['id'], g['properties']['p'], unary_union(parts)))
+    return out
+
+
+districts = {}  # province id -> [(district id, geometry)]
+for path in sorted(glob.glob(os.path.join(ROOT, 'data', 'admin', '*-3.topo.json'))):
+    for did, pid, g in decode_units(path):
+        districts.setdefault(pid, []).append((did, g))
+print(sum(len(v) for v in districts.values()), 'districts for refinement', flush=True)
+
+
+def owner_of(g, tree, geoms, names):
+    area = g.area
+    cover = {}
+    for k in tree.query(g):
+        if geoms[k].intersects(g):
+            a = geoms[k].intersection(g).area
+            if a:
+                cover[names[k]] = cover.get(names[k], 0) + a
+    ranked = sorted(cover.items(), key=lambda kv: -kv[1])
+    return ranked, area
+
+
+def refine(base, final, geoms, names):
+    """District owners that differ from their province's owner. base: province owners straight from the
+    source map; final: after fixes and derivation rules (source names are mapped to final names)."""
+    votes = {}
+    for b, f in zip(base, final):
+        if b:
+            votes.setdefault(b, {}).setdefault(f, 0)
+            votes[b][f] += 1
+    rename = {b: max(v.items(), key=lambda kv: kv[1])[0] for b, v in votes.items()}
+    tree = STRtree(geoms)
+    out = {}
+    for i, p in enumerate(provs):
+        ds = districts.get(p['id'])
+        if not ds or p['a3'] == 'ATA' or final[i] != rename.get(base[i], base[i]):
+            continue  # no districts, or a rule overrode this province: keep it whole
+        ranked, area = owner_of(p['g'], tree, geoms, names)
+        if ranked and ranked[0][1] >= 0.97 * area:
+            continue  # entirely inside one state
+        if not ranked or (ranked[0][1] < 0.03 * area and not base[i]):
+            continue
+        for did, g in ds:
+            r, a = owner_of(g, tree, geoms, names)
+            if not r or r[0][1] < 0.3 * a:
+                continue  # barely covered (often just coarse historical coastlines): keep the province's owner
+            o = rename.get(r[0][0], r[0][0])
+            if o != final[i]:
+                out[did] = o
+    return out
+
+
 # Obvious errors in the source data (province picks by modern country).
 FIXES = {
     '1960': end_1960,
@@ -380,10 +465,11 @@ snapshots, built = [], {}
 now = modern()
 for key, year, fname, label, notes in MILESTONES:
     print('building', key, flush=True)
-    geoms = names = None
+    geoms = names = base = rgeoms = None
     par = {}
     if fname:
         owners, geoms, names, par = from_file(fname)
+        base = list(owners)
         if key in FIXES or fname in FIXES:
             owners = FIXES.get(key, FIXES.get(fname))(owners)
     elif key == 'now':
@@ -391,10 +477,12 @@ for key, year, fname, label, notes in MILESTONES:
     elif key == '2000':
         owners = derive_2000(now)
     elif key == '1949':
-        b, _, _, par = from_file('1945')
+        b, rg, rn, par = from_file('1945')
+        base, rgeoms = list(b), (rg, rn)
         owners = derive_1949(b)
     elif key == '1962':
-        b, _, _, par = from_file('1960')
+        b, rg, rn, par = from_file('1960')
+        base, rgeoms = list(b), (rg, rn)
         owners = derive_1962(b)
     elif key == '1980':
         owners = derive_1980(now)
@@ -403,17 +491,25 @@ for key, year, fname, label, notes in MILESTONES:
     elif key == '1989':
         owners = derive_1989(now)
     elif key == '1861':
-        b, _, _, par = from_file('1871')
+        b, rg, rn, par = from_file('1871')
+        base, rgeoms = list(b), (rg, rn)
         owners = derive_1861(b)
         par = dict(par, **{'British North America (UK)': 'United Kingdom'})
     elif key == '1939':
-        b, _, _, par = from_file('1938')
+        b, rg, rn, par = from_file('1938')
+        base, rgeoms = list(b), (rg, rn)
         owners = derive_1939(FIXES['1938'](b))
     built[key] = owners
     for i, p in enumerate(provs):  # Antarctica stays blank
         if p['a3'] == 'ATA':
             owners[i] = None
-    snapshots.append({'key': key, 'year': year, 'label': label, 'notes': notes, 'owners': owners, 'parents': suffix_parents(owners, par),
+    detail = {}
+    if base is not None:
+        g_, n_ = (geoms, names) if geoms else rgeoms
+        detail = refine(base, owners, g_, n_)
+        print('  refined', len(detail), 'districts', flush=True)
+    snapshots.append({'key': key, 'year': year, 'label': label, 'notes': notes, 'owners': owners, 'detail': detail,
+                      'parents': suffix_parents(owners + [o for o in detail.values() if o], par),
                       'source': f'historical-basemaps world_{fname}' if fname else ('Natural Earth' if key in ('now', '2000', '1989') else 'derived')})
     # reference overlay with the true historical borders
     if geoms:
@@ -425,7 +521,7 @@ for key, year, fname, label, notes in MILESTONES:
 # nation registry
 nation_names = []
 for s in snapshots:
-    for o in s['owners']:
+    for o in s['owners'] + list(s['detail'].values()):
         if o and o not in nation_names:
             nation_names.append(o)
 idx = {n: i for i, n in enumerate(nation_names)}
@@ -440,11 +536,21 @@ def color_of(n):
     return hashed_color(n)
 
 
+def compact_detail(d):
+    """{'USA-3-0042': name} -> {'USA-3': [42, nation number, ...]} (0 = unowned)."""
+    out = {}
+    for did, o in sorted(d.items()):
+        lay, num = did.rsplit('-', 1)
+        out.setdefault(lay, []).extend([int(num), idx[o] + 1 if o else 0])
+    return out
+
+
 atlas = {
     'format': 'alt-history-atlas/history', 'version': 1,
     'provIds': order,
     'nations': [{'name': n, 'color': color_of(n), **({'parent': parents[n]} if n in parents else {})} for n in nation_names],
-    'snapshots': [{**{k: v for k, v in s.items() if k not in ('owners', 'parents')},
+    'snapshots': [{**{k: v for k, v in s.items() if k not in ('owners', 'parents', 'detail')},
+                   **({'detail': compact_detail(s['detail'])} if s['detail'] else {}),
                    'parents': {str(idx[n] + 1): v for n, v in s['parents'].items()},
                    'owners': [idx[o] + 1 if o else 0 for o in s['owners']]} for s in snapshots],
 }

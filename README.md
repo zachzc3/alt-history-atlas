@@ -5,13 +5,14 @@ A browser map editor for alternate-history scenarios. Paint real-world provinces
 ## Features
 
 - **Province-level base map**: all 4,596 first-level regions (states, provinces, oblasts…) from Natural Earth, with modern country borders, coastlines and lakes.
-- **Admin levels**: 0 continent, 1 country, 2 state/province (base map), 3 district (counties etc.), 4 sub-district. Under Map, pick a detail level per country: USA, Canada, France, Germany, India, Brazil, Mexico, Russia, China, Australia, Italy, Spain, Japan and Indonesia. Layers load on demand. Very fine layers (e.g. thousands of municipalities) are merged into larger units inside each parent.
+- **Admin levels**: 0 continent, 1 country, 2 state/province (base map), 3 district (counties etc.), 4 sub-district. Under Map, pick a detail level per country: 75 countries have district layers, including most of Europe, the US, Canada, Latin America, China, India, Russia, the Middle East and much of Africa and Southeast Asia. Layers load on demand, and a country switches to districts by itself (marked *auto*) when the map on screen has borders inside its provinces. Very fine layers (e.g. thousands of municipalities) are merged into larger units inside each parent.
 - **Painting across levels**: tools are Brush (what you see), District, Province, Country and Continent. Finer units inherit their parent owner until you paint them; painting a parent clears its overrides. Erasing a unit inside an owned parent marks it explicitly unowned.
 - **Projections**: Winkel Tripel (default), Robinson, Equal Earth, Miller, Equirectangular, Mercator.
 - **Painting tools**: adjustable-size round brush and eraser (`1` to `80px` in screen space, so zooming in makes it finer), District/Province/Country/Continent fills, Hand pan tool, picker, and undo/redo.
 - **Nations**: name, colour and lore notes. Labels are placed and sized on the map automatically, with bold borders between nations.
 - **Timeline**: dated snapshots, each its own map with a label and notes. "Next snapshot" copies the current map so you can edit the next era. A play button steps through them.
-- **Real history**: 33 built-in world maps: AD 1, 500, 800 (Charlemagne), 1066 (Norman Conquest), 1279, 1492, 1530 (Charles V), every turn of the century, Westphalia (1648), Utrecht (1715), 1783, the Congress of Vienna (1815), 1861, 1870, the Congress of Berlin (1878), 1880, 1914, post-Versailles (1920), 1930, 1939, 1945, the Cold War (1949, the 1962 Cuban Missile Crisis, 1980, plus a 1980 map of the alliance blocs), 1960, 1989 and today. They play as one timeline. **Branch from this map** copies any of them into an editable scenario.
+- **Real history**: 33 built-in world maps: AD 1, 500, 800 (Charlemagne), 1066 (Norman Conquest), 1279, 1492, 1530 (Charles V), every turn of the century, Westphalia (1648), Utrecht (1715), 1783, the Congress of Vienna (1815), 1861, 1870, the Congress of Berlin (1878), 1880, 1914, post-Versailles (1920), 1930, 1939, 1945, the Cold War (1949, the 1962 Cuban Missile Crisis, 1980, plus a 1980 map of the alliance blocs), 1960, 1989 and today. Where a historical border cuts through a modern province, the districts on each side get their own owner, in the 75 countries with district layers. They play as one timeline. **Branch from this map** copies any of them into an editable scenario.
+- **Population estimates**: every nation in the list shows its estimated population, and hovering a province shows its own. For a snapshot dated in the past, figures are scaled back to that year, so a 1914 map gives 1914 populations (about 1.8 billion worldwide). Works on the HOI4 and EU5 maps too. These are rough estimates; see *Population data* below.
 - **Flag maps**: turn on *Flag map* to fill every nation with its flag, clipped to its territory. The real-history maps use period flags (34-star US flag in 1861, Imperial German flag in 1914, colonies under their empire's flag). In your own scenarios, pick a flag per nation or upload one.
 - **True historical borders**: an optional red dashed overlay of the real borders, to compare with the province-snapped version.
 - **Game-style base maps**: paint a scenario on HOI4 provinces (about 8,200 land provinces and 3,250 sea zones) or EU5 locations (about 10,500 locations, 4,400 sea zones and wastelands) instead of real-world provinces. Pick one under Scenario > Base map; each base map keeps its own painting.
@@ -46,17 +47,25 @@ Push the repo, then go to Settings → Pages → Deploy from branch → `main` /
 
 ## Detail data (levels 3-4)
 
-data/admin/ is built from [geoBoundaries](https://www.geoboundaries.org) (CC BY 4.0): run python tools/fetch_admin.py then python tools/build_admin.py (needs shapely and topojson). Edit CFG in the script to add countries or change merge caps. Unit ids can change if the data is rebuilt.
+`data/admin/` is built from [geoBoundaries](https://www.geoboundaries.org) gbOpen. Licences are set per country by the original publisher, mostly CC BY, CC0, public domain or ODbL, with a few CC BY-SA (Austria, Croatia, Algeria, Saudi Arabia) and the swisstopo licence (Switzerland); see each country's geoBoundaries page. Run `python tools/fetch_admin.py`, then `python tools/build_admin.py` (needs shapely and topojson). Edit CFG in the script to add countries or change merge caps. Unit ids can change if the data is rebuilt.
 
 ## Real-history data
 
-`data/history/` is built by `tools/build_history.py` from [historical-basemaps](https://github.com/aourednik/historical-basemaps) by Aleš Ouředník (GPL-3.0). Each province goes to the state covering most of it, so borders follow modern province lines and are approximate. The source has its own errors; obvious ones are fixed in `FIXES`, and 1861, 1939, 1949, 1962, 1980, 1989 and 2000 are derived from neighbouring years with rules in the script. `tools/fetch_flags.py` then downloads flags to `data/flags/`: historical ones from Wikimedia Commons (public domain), modern ones from [flag-icons](https://github.com/lipis/flag-icons) (MIT). Add or correct period flags in its `HISTORIC` table.
+`data/history/` is built by `tools/build_history.py` from [historical-basemaps](https://github.com/aourednik/historical-basemaps) by Aleš Ouředník (GPL-3.0). Each province goes to the state covering most of it. Where a border cuts through a province, its districts (from `data/admin/`) are assigned one by one instead, so borders follow district lines there and province lines elsewhere. Both are approximations. The source has its own errors; obvious ones are fixed in `FIXES`, and 1861, 1939, 1949, 1962, 1980, 1989 and 2000 are derived from neighbouring years with rules in the script. `tools/fetch_flags.py` then downloads flags to `data/flags/`: historical ones from Wikimedia Commons (public domain), modern ones from [flag-icons](https://github.com/lipis/flag-icons) (MIT). Add or correct period flags in its `HISTORIC` table.
 
 ## Game base maps
 
 `data/game/hoi4.topo.json` and `data/game/eu5.topo.json` are traced by `tools/build_game_maps.py` from blank province-map images the site owner supplied and cleared for use. Every region bounded by border lines becomes a paintable province, and the image is fitted to real coastlines so all projections work. The source images are only 2,000 pixels wide, so dense areas (Europe especially) come out coarser than the games themselves; a full-resolution image traced the same way would give exact provinces.
 
 Hearts of Iron IV and Europa Universalis V are trademarks of Paradox Interactive. This site is not affiliated with or endorsed by Paradox.
+
+## Population data
+
+`tools/build_population.py` adds a `pop` figure to every map unit and writes `data/population.json`:
+
+- **Provinces**: the latest census figure for each province from Wikidata (CC0), scaled so each country adds up to its Natural Earth total (around 2019). Provinces without a figure share what is left by area and cities.
+- **Districts and game regions**: each province's figure is shared among the districts or game regions inside it. Cities from Natural Earth's populated places go where they are; the rest is spread by area, weighted towards places near cities. Expect individual districts to be off; totals for nations are much closer.
+- **Past years**: a unit's figure is multiplied by its world region's population in that year divided by today's, using Angus Maddison's regional series (*Contours of the World Economy*, 2007, table A.1). This keeps today's distribution within each region, so it can't show, for example, how much of the US population lived in the East in 1800.
 
 ## Map data
 
@@ -67,4 +76,5 @@ Hearts of Iron IV and Europa Universalis V are trademarks of Paradox Interactive
 - Import KML or GeoJSON (e.g. from Google My Maps) as overlay layers
 - Draw custom shapes for fictional lands and split provinces
 - Rivers, cities and capitals layer
+- Historical population grids (for example HYDE) instead of scaling today's figures
 - Wiki-style pages for nations and events, linked to the timeline

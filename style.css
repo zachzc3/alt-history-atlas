@@ -83,3 +83,5 @@ label.row select { flex: 1; }
 .flagthumb { width: 30px; height: 20px; object-fit: cover; border: 1px solid #0008; border-radius: 2px; flex: none; }
 .nation .fl { width: 24px; height: 16px; object-fit: cover; border: 1px solid #0008; border-radius: 2px; flex: none; }
 .ro-note { color: #e8c97a; font-size: .8rem; margin: 4px 0; }
+.pop-note { color: var(--muted); font-size: .75rem; margin: 2px 0 6px; }
+.drow i.auto { font-style: normal; font-size: 10px; color: #e8c97a; border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; margin-left: 4px; }

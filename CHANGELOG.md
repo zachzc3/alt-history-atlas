@@ -46,9 +46,15 @@ The atlas now has 33 maps:
 - The images are 2,000 pixels wide, so Europe's densest provinces are merged into larger ones. A full-resolution map image would trace exactly.
 - Fill tools act on single provinces on these maps, since they have no countries or states.
 
+## 6. More detail, sharper history borders and population (Dec 14, 2026)
+
+- **District layers for 75 countries**, up from 14: almost all of Europe, Turkey, Iran, the Arab world, Nigeria, Ethiopia, Kenya, South Africa and more of Africa, Pakistan, Bangladesh, Southeast Asia, Korea, Central Asia, Mongolia, and most of Latin America, plus New Zealand. They hold about 20,000 more paintable units.
+- **Sharper history borders**: where a real border cut through a modern province, the history maps used to give the whole province to one side. Now the districts on each side get the right owner, so borders such as the partitions of Poland, Native nations in 1492 and 1700 North America, and the 1914 Balkans follow district lines. Countries with such borders switch to district view automatically (marked *auto* under Map), and you can still switch them back.
+- **Population estimates**: each nation shows its estimated population, and hovering a province shows its own. On maps dated in the past, figures are scaled to that year (1914 gives about 1.8 billion people worldwide, 1492 about 425 million). They also work on HOI4 and EU5 maps.
+
 ## How accurate the history maps are
 
-- Borders come from the open historical-basemaps dataset (GPL-3.0). Each modern province goes to whichever state covered most of it, so borders follow today's province lines and are approximate.
+- Borders come from the open historical-basemaps dataset (GPL-3.0). Each modern province goes to whichever state covered most of it, or district by district where a border cuts through it, so borders follow today's province and district lines and are approximate.
 - 1861, 1939, 1949, 1962, 1980, 1989 and 2000 have no source map. They are built from nearby years or today's borders with rules in `tools/build_history.py`, and each map's notes say how it was made.
 - Errors spotted in the source were fixed, such as Cambodia under Japan in 1938 and colonies shown as independent in 1960. Others may remain.
 
@@ -59,5 +65,6 @@ The atlas now has 33 maps:
 - `tools/build_history.py`: the history atlas
 - `tools/fetch_flags.py`: flags
 - `tools/build_game_maps.py`: HOI4 and EU5 base maps from map images
+- `tools/build_population.py`: population estimates (run after the others)
 
 See the README for sources and licences.

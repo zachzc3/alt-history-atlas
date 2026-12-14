@@ -41,6 +41,67 @@ CFG = {
     'ESP': [(3, 'ADM3', 'Municipalities', 1500)],
     'JPN': [(3, 'ADM2', 'Municipalities', 1600)],
     'IDN': [(3, 'ADM2', 'Regencies', 600)],
+    'IRL': [(3, 'ADM2', 'Districts', 800)],
+    'PRT': [(3, 'ADM2', 'Municipalities', 800)],
+    'NLD': [(3, 'ADM2', 'Municipalities', 800)],
+    'BEL': [(3, 'ADM3', 'Arrondissements', 800)],
+    'CHE': [(3, 'ADM2', 'Districts', 800)],
+    'AUT': [(3, 'ADM2', 'Districts', 800)],
+    'POL': [(3, 'ADM2', 'Counties', 800)],
+    'CZE': [(3, 'ADM2', 'Districts', 800)],
+    'SVK': [(3, 'ADM2', 'Districts', 800)],
+    'HUN': [(3, 'ADM2', 'Districts', 800)],
+    'ROU': [(3, 'ADM2', 'Communes', 700)],
+    'BGR': [(3, 'ADM2', 'Municipalities', 800)],
+    'GRC': [(3, 'ADM3', 'Municipalities', 800)],
+    'SRB': [(3, 'ADM2', 'Municipalities', 800)],
+    'HRV': [(3, 'ADM2', 'Municipalities', 800)],
+    'BIH': [(3, 'ADM3', 'Municipalities', 800)],
+    'UKR': [(3, 'ADM2', 'Raions', 800)],
+    'BLR': [(3, 'ADM2', 'Raions', 800)],
+    'LTU': [(3, 'ADM2', 'Municipalities', 800)],
+    'LVA': [(3, 'ADM2', 'Parishes', 800)],
+    'EST': [(3, 'ADM2', 'Municipalities', 800)],
+    'SWE': [(3, 'ADM2', 'Municipalities', 800)],
+    'NOR': [(3, 'ADM2', 'Municipalities', 800)],
+    'FIN': [(3, 'ADM2', 'Sub-regions', 800)],
+    'DNK': [(3, 'ADM2', 'Municipalities', 800)],
+    'TUR': [(3, 'ADM2', 'Districts', 900)],
+    'IRN': [(3, 'ADM2', 'Counties', 800)],
+    'IRQ': [(3, 'ADM2', 'Districts', 800)],
+    'SYR': [(3, 'ADM2', 'Districts', 800)],
+    'SAU': [(3, 'ADM2', 'Governorates', 800)],
+    'EGY': [(3, 'ADM2', 'Districts', 800)],
+    'MAR': [(3, 'ADM2', 'Provinces', 800)],
+    'DZA': [(3, 'ADM3', 'Communes', 700)],
+    'NGA': [(3, 'ADM2', 'Local govt areas', 800)],
+    'ETH': [(3, 'ADM3', 'Woredas', 800)],
+    'KEN': [(3, 'ADM2', 'Constituencies', 800)],
+    'TZA': [(3, 'ADM2', 'Districts', 800)],
+    'ZAF': [(3, 'ADM3', 'Municipalities', 800)],
+    'COD': [(3, 'ADM2', 'Territories', 800)],
+    'AGO': [(3, 'ADM2', 'Municipalities', 800)],
+    'PAK': [(3, 'ADM3', 'Tehsils', 800)],
+    'BGD': [(3, 'ADM3', 'Upazilas', 800)],
+    'AFG': [(3, 'ADM2', 'Districts', 800)],
+    'VNM': [(3, 'ADM2', 'Districts', 800)],
+    'THA': [(3, 'ADM2', 'Districts', 900)],
+    'PHL': [(3, 'ADM3', 'Municipalities', 900)],
+    'KOR': [(3, 'ADM2', 'Districts', 800)],
+    'MMR': [(3, 'ADM3', 'Townships', 800)],
+    'MYS': [(3, 'ADM2', 'Districts', 800)],
+    'KAZ': [(3, 'ADM2', 'Districts', 800)],
+    'UZB': [(3, 'ADM2', 'Districts', 800)],
+    'MNG': [(3, 'ADM2', 'Sums', 800)],
+    'ARG': [(3, 'ADM2', 'Departments', 800)],
+    'COL': [(3, 'ADM2', 'Municipalities', 900)],
+    'PER': [(3, 'ADM2', 'Provinces', 800)],
+    'CHL': [(3, 'ADM3', 'Communes', 800)],
+    'VEN': [(3, 'ADM2', 'Municipalities', 800)],
+    'BOL': [(3, 'ADM3', 'Municipalities', 800)],
+    'ECU': [(3, 'ADM2', 'Cantons', 800)],
+    'NZL': [(3, 'ADM2', 'Districts', 800)],
+    'SDN': [(3, 'ADM2', 'Localities', 800)],
 }
 
 
@@ -192,6 +253,10 @@ def merge_group(units, target):
     return units
 
 
+def singular(label):
+    return label[:-3] + 'y' if label.endswith('ies') else label[:-1] if label.endswith('s') else label
+
+
 def finalize_names(units):
     for u in units:
         u['label'] = u['name'] if u['count'] == 1 else f"{u['name']} +{u['count'] - 1}"
@@ -243,14 +308,14 @@ def build_country(iso, provs_by_a3, report):
             if lvl == 3:
                 u['p'] = u['parent']
                 pn = pname.get(u['p'], '')
-                props = {'id': uid, 'n': u['label'], 'p': u['p'], 'a3': iso, 't': label[:-1] if label.endswith('s') else label,
+                props = {'id': uid, 'n': u['label'], 'p': u['p'], 'a3': iso, 't': singular(label),
                          'c': f'{pn}, {country_name}'}
             else:
                 pu = next(x for x in prev if x['id'] == u['parent'])
                 u['p'] = pu['p']
                 pn = pname.get(u['p'], '')
                 props = {'id': uid, 'n': u['label'], 'p': u['p'], 'p3': u['parent'], 'a3': iso,
-                         't': label[:-1] if label.endswith('s') else label, 'c': f"{pu['label']}, {pn}, {country_name}"}
+                         't': singular(label), 'c': f"{pu['label']}, {pn}, {country_name}"}
             feats.append({'type': 'Feature', 'properties': props, 'geometry': mapping(u['geom'])})
         tol = tol_for([u['geom'] for u in final])
         topo = tp.Topology({'type': 'FeatureCollection', 'features': feats}, object_name='u',
