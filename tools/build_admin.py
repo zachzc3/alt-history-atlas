@@ -102,6 +102,7 @@ CFG = {
     'ECU': [(3, 'ADM2', 'Cantons', 800)],
     'NZL': [(3, 'ADM2', 'Districts', 800)],
     'SDN': [(3, 'ADM2', 'Localities', 800)],
+    'GBR': [(3, 'WARDS', 'Wards', 1500)],   # ONS wards, merged within each county (see fetch_admin.py)
     # Dec 2026: 74 more countries
     'GHA': [(3, 'ADM2', 'Districts', 800)],
     'MOZ': [(3, 'ADM3', 'Districts', 800)],

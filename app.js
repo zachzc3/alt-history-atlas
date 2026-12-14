@@ -404,7 +404,7 @@ async function initHistory() {
   const nations = atlas.nations.map((n, i) => ({ id: 'h' + (i + 1), name: n.name, color: n.color, notes: n.parent ? `Part of, or ruled by: ${n.parent}` : '' }));
   history = {
     id: HIST_ID, builtin: true, name: 'Real-world history (built-in)',
-    pod: 'Real borders at milestone dates, snapped to modern provinces, or to districts where a border cuts through a province (in 75 countries), so they are approximate. Turn on "True historical borders" under Map to compare.\n\nSources: historical-basemaps by A. Ourednik (GPL-3.0), Natural Earth, flags from Wikimedia Commons and flag-icons.',
+    pod: 'Real borders at milestone dates, snapped to modern provinces, or to districts where a border cuts through a province (in 150 countries), so they are approximate. Turn on "True historical borders" under Map to compare.\n\nSources: historical-basemaps by A. Ourednik (GPL-3.0), Natural Earth, districts from geoBoundaries (CC BY 4.0) and, for the UK, the Office for National Statistics (Open Government Licence v3.0; contains OS data © Crown copyright and database right 2024), flags from Wikimedia Commons and flag-icons.',
     nations,
     snapshots: atlas.snapshots.map(sn => {
       const assign = {};

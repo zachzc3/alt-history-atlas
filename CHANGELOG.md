@@ -57,6 +57,7 @@ The atlas now has 33 maps:
 - District layers for 74 more countries (149 in all), most of them in Africa, the Middle East, Central America, the Caribbean and Asia: Ghana, Mali, Nicaragua, Cuba, Yemen, Nepal, Taiwan, North Korea, Georgia, Armenia, Albania, Cyprus and more.
 - The history maps use them: where a border cuts through a province in those countries, the districts on each side now get their own owner. Pre-1900 maps gain the most (1861 went from 714 refined districts to 1,292), and small states such as the Mosquito Coast now show up.
 - Existing state numbers stay the same, so links to a state on a history map keep working; new states are added at the end.
+- The UK gets wards from the Office for National Statistics (May 2024, Open Government Licence v3.0), merged to about 1,500 units inside the counties, since geoBoundaries stops at counties. The Anglo-Saxon kingdoms of 500 and 800 and the 1066 border with Scotland now follow ward lines.
 
 ## How accurate the history maps are
 

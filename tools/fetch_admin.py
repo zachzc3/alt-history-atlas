@@ -157,6 +157,29 @@ def get(url):
         return r.read()
 
 
+def fetch_uk_wards():
+    """UK electoral wards (May 2024, super-generalised) from the ONS Open Geography Portal, Open Government Licence v3.0.
+    geoBoundaries stops at counties for the UK, which is the level the base map already has."""
+    out = os.path.join(CACHE, 'GBR_WARDS.geojson')
+    if os.path.exists(out):
+        return
+    base = ('https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/'
+            'Wards_May_2024_Boundaries_UK_BSC/FeatureServer/0/query')
+    feats, off = [], 0
+    while True:
+        q = f'?where=1%3D1&outFields=WD24CD,WD24NM&outSR=4326&f=geojson&resultOffset={off}&resultRecordCount=2000'
+        page = json.loads(get(base + q))['features']
+        if not page:
+            break
+        for ft in page:
+            ft['properties']['shapeName'] = ft['properties']['WD24NM']
+        feats += page
+        off += len(page)
+    with open(out, 'w', encoding='utf-8') as fh:
+        json.dump({'type': 'FeatureCollection', 'features': feats}, fh)
+    print('GBR wards', len(feats), flush=True)
+
+
 def main():
     only = sys.argv[1:]
     for iso, levels in WANT.items():
@@ -171,6 +194,8 @@ def main():
             with open(out, 'wb') as f:
                 f.write(data)
             print(iso, lvl, meta.get('admUnitCount'), len(data) // 1024, 'KB', flush=True)
+    if not only or 'GBR' in only:
+        fetch_uk_wards()
     out = os.path.join(CACHE, 'ne_50m_admin_0_countries.geojson')
     if not os.path.exists(out):
         data = get('https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson')
