@@ -9,7 +9,7 @@ Usage:
 
   natural-earth folder: ne_10m_admin_1_states_provinces.geojson
   historical-basemaps:  world_<year>.geojson from https://github.com/aourednik/historical-basemaps (GPL-3.0),
-                        plus world_1836.geojson, which tools/make_1836.py composes (run it first)
+                        plus world_1836.geojson, which tools/make_1836.py composes (run tools/fix_1815.py, then that, first)
 """
 import colorsys, glob, hashlib, json, os, re, sys
 import topojson as tp
@@ -40,7 +40,7 @@ MILESTONES = [
     ('1715', 1715, '1715', 'Peace of Utrecht', 'The War of the Spanish Succession ends; a Bourbon keeps Spain, Britain gains Gibraltar.'),
     ('1783', 1783, '1783', 'Treaty of Paris', 'Britain recognises the independence of the United States.'),
     ('1800', 1800, '1800', 'Turn of the 19th century', 'Napoleonic France on the rise.'),
-    ('1815', 1815, '1815', 'Congress of Vienna', 'Post-Napoleonic Europe: the German Confederation and the restored monarchies.'),
+    ('1815', 1815, '1815', 'Congress of Vienna', 'Post-Napoleonic Europe: the German Confederation and the restored monarchies. Belgium is joined to the Netherlands until 1830.'),
     ('1836', 1836, '1836', 'Texas wins independence', 'The Republic of Texas breaks from Mexico, drawn with the borders it claimed; it held only the eastern part, and Mexico did not recognise it. Spanish America is independent, Belgium and Greece are new kingdoms, and Muhammad Ali\'s Egypt holds Syria. Composed from the 1815 and 1871 maps and known changes (tools/make_1836.py). Approximate.'),
     ('1861', 1861, None, 'American Civil War begins', 'Derived from the 1871 map: the Confederacy, a divided Germany and Italy before Venetia and Rome. Approximate.'),
     ('1871', 1870, '1871', 'North German Confederation', 'Prussia leads the north; Bavaria, Württemberg and Baden are still separate (map from 1871 data, before unification).'),

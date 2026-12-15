@@ -2,6 +2,11 @@
 
 Alt History Atlas is a free, browser-based map editor for alternate history. Live at https://zachzc3.github.io/alt-history-atlas/.
 
+## 1815 Low Countries corrected
+
+- The source map for 1815 left the Netherlands unnamed and gave Belgium to Austria. They are now one Dutch kingdom, as they were from 1815 to 1830. The eastern Cape, labelled Dutch East Indies, joins the British Cape Colony. `tools/fix_1815.py` makes both corrections.
+- The Aboriginal peoples of Australia, missed by the cleanup below, are left blank on the maps from 1600 to 1815 like other peoples without a state.
+
 ## 1836: the Republic of Texas
 
 - New history map for the end of 1836. Texas is drawn with the borders it claimed, up the Rio Grande and north to today's Wyoming; it held only the eastern part. Also new: an independent Mexico, Central America and South America (with the Peru-Bolivian Confederation), the shared Oregon Country, Belgium, the first Greek kingdom, the Sikh Empire, and Muhammad Ali's Egypt with Syria. historical-basemaps has no 1836 map, so `tools/make_1836.py` composes one from 1815 and 1871. Approximate.

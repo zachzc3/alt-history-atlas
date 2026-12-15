@@ -49,6 +49,24 @@ NAMES = {
     'Esse ejja', 'Sirionó', 'Quechua', 'Aymara', 'Uru', 'Kolla', 'Chichas', 'Diaguita', 'Huarpe', 'Tonokoté', 'Qom',
     'Moqoit', 'Mbya', 'Tekohá (Guarani)', 'Tupis', 'Puri', 'Charrúa', 'Mapuche', 'Wallmapu (Mapuche)',
     'Aónikenk (Tehuelche)', 'Günün a atük (Günün a küna)', "Selk'nam", 'Henîa-Kamiare', 'Paramas',
+    # Aboriginal peoples of Australia
+    'Agwarmin', 'Amangu', 'Anggamudi', 'Arabana', 'Arrernte', 'Awabakal', 'Awngthim', 'Badimaya', 'Ballardong',
+    'Banggarla', 'Baraba Baraba', 'Barindji', 'Barkindji', 'Barundji', 'Barunggam', 'Bibbulman', 'Bidjara',
+    'Bigambul', 'Biri', 'Biripi', 'Birria', 'Boonwurrung', 'Buandig', 'Bundjalung', 'Dainggatti', 'Darkinung',
+    'Darumbal', 'Dharawala', 'Dharug', 'Dja Dja Wurrung', 'Djabwurung', 'Djargurdwurung', 'Djirbalngan',
+    'Dyungungoo (Gubbi Gubbi)', 'Eora', 'Ganggalida', 'Gangulu', 'Gayiri', 'Geawegal', 'Goreng', 'Gugu-Badhun',
+    'Gulidjan', 'Gumbainggir', 'Gunditjmara', 'Gundungurra', 'Gunggari', 'Gureng Gureng', 'Guringai',
+    'Guugu-Yimidhirr', 'Iningai', 'Jaitmatang', 'Jardwadjali', 'Kalaako/Malpa', 'Kalaamaya', 'Kalkadoon', 'Kamilaroi',
+    'Kaniyang', 'Kariyarra', 'Kaurna Pangkarra', 'Kokatha', 'Kooma', 'Kuku-yalanji', 'Kungarakany', 'Kunja', 'Kunjen',
+    'Kurnai', 'Kuwarra', 'Larrakia', 'Luthigh', 'Madi Madi', 'Maiawali', 'Mandjindja', 'Maya', 'Mbara', 'Meru',
+    'Minang', 'Mirning', 'Muruwari', 'Narangga', 'Nawu', 'Ngadjuri', 'Nganyaywana', 'Ngarabal', 'Ngargad', 'Ngarigo',
+    'Ngarinyin', 'Ngarluma', 'Ngarrindjeri', 'Ngatatjara', 'Nguburinji', 'Ngunawal', 'Ngurraiillam', 'Nhanta',
+    'Nukunu', 'Nyaki-nyaki', 'Nyanganyatjara', 'Nyangumarda', 'Nyawaygi', 'Peramangk', 'Pinjarup', 'Pitta-Pitta',
+    'Taungurung', 'Thaayorre', 'Thalanyji', 'Tharawal', 'Uutaalnganu', 'Wadjigu', 'Wailwan', 'Wajuk', 'Waka Waka',
+    'Wakabunga', 'Walangama', 'Wangkumara', 'Wardandi', 'Warlpiri', 'Wathaurong', 'Watjarri', 'Waveroo', 'Wawula',
+    'Wergaia', 'Wiilman', 'Wik', 'Wiljali', 'Wirangu', 'Wongaibon', 'Wonnarua', 'Worimi', 'Wudjari', 'Wulgurukaba',
+    'Wunumara', 'Wurundjeri', 'Yankuntjatjara', 'Yidinjdji', 'Yirandali', 'Yolngu', 'Yorta Yorta', 'Yuat', 'Yugambeh',
+    'Yuggera',
 }
 
 
