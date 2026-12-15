@@ -2,6 +2,11 @@
 
 Alt History Atlas is a free, browser-based map editor for alternate history. Live at https://zachzc3.github.io/alt-history-atlas/.
 
+## Every Year: all of history as a moving map
+
+- New page, `every-year.html`: the world's borders from 3400 BC to 2024, played like a film. Five speeds, a timeline, names stretched across each state, a ranking of the largest powers, a log of what changed, and a card for any state with its area over time. Any year can be linked, e.g. `every-year.html#1492`.
+- Data: Cliopatria (Seshat Global History Databank, CC BY 4.0). About 80 states start on their real date instead of the next sampled one, two swapped shapes (Persia and the Dutch East Indies, 1895 to 1897) are put right, and Alexander's empire is no longer filed under the Ptolemies.
+
 ## 1815 Low Countries corrected
 
 - The source map for 1815 left the Netherlands unnamed and gave Belgium to Austria. They are now one Dutch kingdom, as they were from 1815 to 1830. The eastern Cape, labelled Dutch East Indies, joins the British Cape Colony. `tools/fix_1815.py` makes both corrections.

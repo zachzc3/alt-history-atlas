@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every Year: the world map from 3400 BC to 2024</title>
+<meta name="description" content="Watch every border in recorded history change, year by year, from 3400 BC to 2024.">
+<link rel="stylesheet" href="every-year.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="map" tabindex="0" aria-label="World map. Drag to move, scroll to zoom, click a country for details."></canvas>
+  <nav id="top">
+    <a href="./">← Atlas</a>
+    <div id="searchBox">
+      <input id="search" type="search" placeholder="Find a state…" aria-label="Find a state" autocomplete="off">
+      <div id="results" hidden></div>
+    </div>
+  </nav>
+  <div id="clock"><div id="year">1444</div><div id="headline" aria-live="polite"></div></div>
+  <div id="zoom">
+    <button id="zin" aria-label="Zoom in">+</button>
+    <button id="zout" aria-label="Zoom out">−</button>
+    <button id="zfit" aria-label="Show the whole world" title="Whole world">⤢</button>
+  </div>
+  <div id="tip" hidden></div>
+  <div id="loading">Loading 5,400 years of borders…</div>
+</main>
+
+<aside id="side">
+  <section id="info" hidden></section>
+  <section>
+    <h2>Largest powers</h2>
+    <ol id="rank"></ol>
+  </section>
+  <section>
+    <h2>What changed</h2>
+    <div id="log"></div>
+  </section>
+  <details id="about">
+    <summary>About this map</summary>
+    <p>Borders come from <a href="https://github.com/Seshat-Global-History-Databank/cliopatria" target="_blank" rel="noopener">Cliopatria</a> by the Seshat Global History Databank (<a href="https://doi.org/10.1038/s41597-025-04516-9" target="_blank" rel="noopener">paper</a>), used under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Changes made here: simplified shapes, new colours and short names, some dates corrected, and Alexander's empire relabelled. Coastlines are from Natural Earth.</p>
+    <p>It is one scholarly reading of history. Ancient and medieval borders are estimates, and some changes are dated to within a few years, or within a century before 1000 BC. Grey land has no state recorded there in this data; people still lived there.</p>
+  </details>
+</aside>
+
+<footer id="bar">
+  <div id="buttons">
+    <button id="prev" aria-label="Previous change" title="Previous change (←)">⏮</button>
+    <button id="play" aria-label="Play" title="Play or pause (space)">▶</button>
+    <button id="next" aria-label="Next change" title="Next change (→)">⏭</button>
+    <div id="speeds" role="group" aria-label="Speed"></div>
+    <button id="restart" title="Play from 3400 BC">From the start</button>
+    <form id="go"><input id="goYear" aria-label="Go to a year" placeholder="Go to year" autocomplete="off"></form>
+  </div>
+  <div id="track">
+    <input id="slider" type="range" min="0" max="4000" value="0" aria-label="Year">
+    <div id="ticks"></div>
+  </div>
+</footer>
+<script src="every-year.js"></script>
+</body>
+</html>
