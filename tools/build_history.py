@@ -8,7 +8,8 @@ Usage:
   python tools/build_history.py <natural-earth folder> <historical-basemaps folder>
 
   natural-earth folder: ne_10m_admin_1_states_provinces.geojson
-  historical-basemaps:  world_<year>.geojson from https://github.com/aourednik/historical-basemaps (GPL-3.0)
+  historical-basemaps:  world_<year>.geojson from https://github.com/aourednik/historical-basemaps (GPL-3.0),
+                        plus world_1836.geojson, which tools/make_1836.py composes (run it first)
 """
 import colorsys, glob, hashlib, json, os, re, sys
 import topojson as tp
@@ -40,6 +41,7 @@ MILESTONES = [
     ('1783', 1783, '1783', 'Treaty of Paris', 'Britain recognises the independence of the United States.'),
     ('1800', 1800, '1800', 'Turn of the 19th century', 'Napoleonic France on the rise.'),
     ('1815', 1815, '1815', 'Congress of Vienna', 'Post-Napoleonic Europe: the German Confederation and the restored monarchies.'),
+    ('1836', 1836, '1836', 'Texas wins independence', 'The Republic of Texas breaks from Mexico, drawn with the borders it claimed; it held only the eastern part, and Mexico did not recognise it. Spanish America is independent, Belgium and Greece are new kingdoms, and Muhammad Ali\'s Egypt holds Syria. Composed from the 1815 and 1871 maps and known changes (tools/make_1836.py). Approximate.'),
     ('1861', 1861, None, 'American Civil War begins', 'Derived from the 1871 map: the Confederacy, a divided Germany and Italy before Venetia and Rome. Approximate.'),
     ('1871', 1870, '1871', 'North German Confederation', 'Prussia leads the north; Bavaria, Württemberg and Baden are still separate (map from 1871 data, before unification).'),
     ('1878', 1878, '1878', 'Congress of Berlin', 'The Great Powers redraw the Balkans after the Russo-Turkish War: Serbia, Montenegro and Romania become independent.'),
@@ -92,6 +94,7 @@ BASE_COLORS = {
     'Russian Empire': '#3f9b5c', 'USSR': '#c0392b', 'Soviet Union': '#c0392b', 'Russia': '#3f9b5c',
     'Ottoman Empire': '#9a5b2a', 'Turkey': '#9a5b2a', 'Italy': '#7bb661', 'Papal States': '#f4e7a1',
     'United States': '#5b84c4', 'Confederate States': '#8c8c8c', 'Mexico': '#9fc5e8', 'Brazil': '#44b39b',
+    'Republic of Texas': '#c8553d', 'Empire of Brazil': '#44b39b', 'Republic of New Granada': '#e8d36c', 'Peru–Bolivian Confederation': '#d9a35b',
     'Argentina': '#8cc7ec', 'Chile': '#c6727c', 'Peru': '#d9a35b', 'Colombia': '#e8d36c', 'Canada': '#d96a7c',
     'Empire of Japan': '#c94f7c', 'Japan': '#c94f7c', 'China': '#e5b25d', 'Qing Empire': '#e5b25d', 'Manchu Empire': '#e5b25d',
     'Ming Chinese Empire': '#e5b25d', 'Song Empire': '#e5b25d', 'Han Empire': '#e5b25d', 'Mongol Empire': '#8e6c3a',
@@ -532,7 +535,7 @@ for key, year, fname, label, notes in MILESTONES:
         print('  refined', len(detail), 'districts', flush=True)
     snapshots.append({'key': key, 'year': year, 'label': label, 'notes': notes, 'owners': owners, 'detail': detail,
                       'parents': suffix_parents(owners + [o for o in detail.values() if o], par),
-                      'source': f'historical-basemaps world_{fname}' if fname else ('Natural Earth' if key in ('now', '2000', '1989') else 'derived')})
+                      'source': 'derived' if key == '1836' else f'historical-basemaps world_{fname}' if fname else ('Natural Earth' if key in ('now', '2000', '1989') else 'derived')})
     # reference overlay with the true historical borders
     if geoms:
         fc = {'type': 'FeatureCollection', 'features': [{'type': 'Feature', 'geometry': g.__geo_interface__, 'properties': {'n': n}} for g, n in zip(geoms, names)]}

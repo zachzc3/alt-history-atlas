@@ -2,6 +2,10 @@
 
 Alt History Atlas is a free, browser-based map editor for alternate history. Live at https://zachzc3.github.io/alt-history-atlas/.
 
+## 1836: the Republic of Texas
+
+- New history map for the end of 1836. Texas is drawn with the borders it claimed, up the Rio Grande and north to today's Wyoming; it held only the eastern part. Also new: an independent Mexico, Central America and South America (with the Peru-Bolivian Confederation), the shared Oregon Country, Belgium, the first Greek kingdom, the Sikh Empire, and Muhammad Ali's Egypt with Syria. historical-basemaps has no 1836 map, so `tools/make_1836.py` composes one from 1815 and 1871. Approximate.
+
 ## 1939 Germany and Poland corrected
 
 - The source map for 1938 gives southern East Prussia to Poland. The 1939 map now takes Poland's borders from the 1930 map, and its real borders add Memel to Germany and separate Slovakia and Hungarian Ruthenia from the Czech lands.
