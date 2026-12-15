@@ -22,6 +22,7 @@ const MAP_CSS = `
 .cntyb{fill:none;stroke:#8a8a8a;stroke-opacity:.7;stroke-width:.25;vector-effect:non-scaling-stroke;pointer-events:none}
 .ctryb{fill:none;stroke:#555;stroke-width:.6;vector-effect:non-scaling-stroke;pointer-events:none}
 .coast{fill:none;stroke:#2d3a4a;stroke-width:.6;vector-effect:non-scaling-stroke;pointer-events:none}
+.real path{stroke:#111;stroke-opacity:.45;stroke-width:.6;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}
 .natb{fill:none;stroke:#111;stroke-width:1.5;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}
 .flags image{pointer-events:none}
 .refb{fill:none;stroke:#e00000;stroke-opacity:.95;stroke-width:1.8;stroke-dasharray:6 4;vector-effect:non-scaling-stroke;pointer-events:none}
@@ -43,7 +44,7 @@ if (!state || !Array.isArray(state.scenarios) || !state.scenarios.length) {
   const s = newScenario('My first timeline');
   state = { current: s.id, scenarios: [s] };
 }
-const settings = Object.assign({ projection: 'winkel3', labels: true, prov: true, countries: true, natb: true, grat: false, brushSize: 1, detail: {}, flags: false, ref: false }, loadJSON(SETTINGS));
+const settings = Object.assign({ projection: 'winkel3', labels: true, prov: true, countries: true, natb: true, grat: false, brushSize: 1, detail: {}, flags: false, ref: false, real: true }, loadJSON(SETTINGS));
 if (settings.counties) settings.detail.USA = 3; // migrate the old US counties toggle
 delete settings.counties;
 
@@ -110,8 +111,8 @@ const svg = d3.select('#map');
 svg.append('style').text(MAP_CSS);
 const root = svg.append('g').attr('class', 'root');
 const L = {};
-['sphere', 'grat', 'prov', 'flags', 'provb', 'cntyb', 'ctryb', 'coast', 'lakes', 'natb', 'refb', 'labels', 'outline'].forEach(k => {
-  L[k] = (k === 'prov' || k === 'labels' || k === 'flags') ? root.append('g').attr('class', k) : root.append('path').attr('class', k);
+['sphere', 'grat', 'prov', 'real', 'flags', 'provb', 'cntyb', 'ctryb', 'coast', 'lakes', 'natb', 'refb', 'labels', 'outline'].forEach(k => {
+  L[k] = (k === 'prov' || k === 'real' || k === 'labels' || k === 'flags') ? root.append('g').attr('class', k) : root.append('path').attr('class', k);
 });
 
 const zoom = d3.zoom()
@@ -183,6 +184,7 @@ function applyLayerVisibility() {
   L.labels.attr('display', settings.labels ? null : 'none');
   L.flags.attr('display', settings.flags ? null : 'none');
   drawRef();
+  drawReal();
 }
 
 // Simplification can flip a tiny ring's direction, and d3 then fills the whole globe instead.
@@ -404,7 +406,7 @@ async function initHistory() {
   const nations = atlas.nations.map((n, i) => ({ id: 'h' + (i + 1), name: n.name, color: n.color, notes: n.parent ? `Part of, or ruled by: ${n.parent}` : '' }));
   history = {
     id: HIST_ID, builtin: true, name: 'Real-world history (built-in)',
-    pod: 'Real borders at milestone dates, snapped to modern provinces, or to districts where a border cuts through a province (in 150 countries), so they are approximate. Turn on "True historical borders" under Map to compare.\n\nSources: historical-basemaps by A. Ourednik (GPL-3.0), Natural Earth, districts from geoBoundaries (CC BY 4.0) and, for the UK, the Office for National Statistics (Open Government Licence v3.0; contains OS data © Crown copyright and database right 2024), flags from Wikimedia Commons and flag-icons.',
+    pod: 'Real borders at milestone dates. From AD 1 to 1962, states the source maps draw are shown with their real shape, clipped to today\'s coastline ("Real borders" under Map); the rest snap to modern provinces, or to districts where a border cuts through a province (in 150 countries). From 1980 on, borders follow today\'s countries and provinces. Turn on "True historical borders" under Map to see the source outlines.\n\nSources: historical-basemaps by A. Ourednik (GPL-3.0), Natural Earth, districts from geoBoundaries (CC BY 4.0) and, for the UK, the Office for National Statistics (Open Government Licence v3.0; contains OS data © Crown copyright and database right 2024), flags from Wikimedia Commons and flag-icons.',
     nations,
     snapshots: atlas.snapshots.map(sn => {
       const assign = {};
@@ -505,6 +507,37 @@ function drawFlags(piecesByNation) {
       g.appendChild(img);
     });
   }
+}
+
+// ---- real borders: on the built-in history maps, states the source draws are filled with their real shape,
+// clipped to today's coastline (data/history/true/<map>.json, from Empire Revival's tools/build_true.py)
+let trueKeys = new Set(), realIds = null, realKey = null;
+const realCache = new Map();
+fetch('data/history/true/index.json').then(r => (r.ok ? r.json() : [])).then(k => { trueKeys = new Set(k); if (topo) drawReal(); }).catch(() => {});
+function realKeyNow() {
+  const sn = topo && settings.real && sc().builtin && curBase === 'world' && snap();
+  return sn && trueKeys.has(sn.key) ? sn.key : null;
+}
+async function drawReal() {
+  const key = realKeyNow();
+  if (!key) { if (realKey) { realKey = null; realIds = null; L.real.selectAll('*').remove(); updateDerived(); } return; }
+  if (!realCache.has(key)) {
+    realCache.set(key, null);
+    try {
+      const j = await fetch(`data/history/true/${key}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+      fixWinding(j.t, j.t.objects.s);
+      realCache.set(key, j.t);
+    } catch { realCache.delete(key); flash('Could not load the real borders for this map.', 3000); return; }
+  }
+  const t = realCache.get(key);
+  if (!t || realKeyNow() !== key) return;
+  const fresh = realKey !== key;
+  realKey = key;
+  realIds = new Set(t.objects.s.geometries.map(g => 'h' + g.properties.i));
+  L.real.selectAll('path').data(t.objects.s.geometries, g => key + g.properties.i).join('path')
+    .attr('d', g => geoPath(topojson.feature(t, g)))
+    .attr('fill', g => (nationById('h' + g.properties.i) || {}).color || UNOWNED);
+  if (fresh) updateDerived();   // nation borders follow the real shapes
 }
 
 const refCache = new Map();
@@ -780,8 +813,10 @@ function updateDerived() {
     return s;
   };
   const only = s => (s.size === 1 ? s.values().next().value : null);
+  const rk = realKey && realKeyNow() === realKey ? realIds : null;   // states drawn with their real shape
   const keep = (x, y) => {
     if (x === y) return false;
+    if (rk && [...owners(x), ...owners(y)].some(o => rk.has(o))) return false;
     const hx = hidden(x), hy = hidden(y);
     if (!hx && !hy) return own(x) !== own(y);
     if (hx && hy && x.properties.a3 === y.properties.a3) return false; // the finer layer draws these
@@ -791,8 +826,9 @@ function updateDerived() {
   let d = geoPath(topojson.mesh(topo, provObj, keep)) || '';
   for (const a3 in activeDetail()) {
     const lv = levelOf(a3), l = detail[a3][lv];
-    if (lv > 2 && l) d += geoPath(topojson.mesh(l.topo, l.obj, (x, y) => x !== y && own(x) !== own(y))) || '';
+    if (lv > 2 && l) d += geoPath(topojson.mesh(l.topo, l.obj, (x, y) => x !== y && own(x) !== own(y) && !(rk && (rk.has(own(x)) || rk.has(own(y)))))) || '';
   }
+  if (rk) d += geoPath(topojson.mesh(realCache.get(realKey), realCache.get(realKey).objects.s, (x, y) => x !== y)) || '';   // borders between real shapes; their outer edges get a light line of their own
   L.natb.attr('d', d);
 
   // Labels: one per nation, on its largest contiguous piece, sized to fit.
@@ -833,6 +869,7 @@ function updateDerived() {
     .text(d => d.name);
   drawFlags(pieces);
   drawRef();
+  drawReal();
 }
 
 // ---------------------------------------------------------------- sidebar rendering
@@ -1080,11 +1117,12 @@ setBrushSize(settings.brushSize);
 $('projSelect').value = settings.projection;
 $('projSelect').onchange = e => { settings.projection = e.target.value; saveSettings(); svg.call(zoom.transform, d3.zoomIdentity); if (topo) layout(); };
 $('detailList').onchange = e => { const s = e.target.closest('select'); if (s) setLevel(s.dataset.a3, +s.value); };
-[['optFlags', 'flags'], ['optRef', 'ref'], ['optLabels', 'labels'], ['optProv', 'prov'], ['optCountries', 'countries'], ['optNationBorders', 'natb'], ['optGrat', 'grat']].forEach(([el, key]) => {
+[['optFlags', 'flags'], ['optReal', 'real'], ['optRef', 'ref'], ['optLabels', 'labels'], ['optProv', 'prov'], ['optCountries', 'countries'], ['optNationBorders', 'natb'], ['optGrat', 'grat']].forEach(([el, key]) => {
   $(el).checked = settings[key];
   $(el).onchange = e => {
     settings[key] = e.target.checked; saveSettings(); applyLayerVisibility();
     if (key === 'flags') updateDerived();
+    if (key === 'real' && settings.real && !realKeyNow()) flash('No real borders for this map. They exist for the built-in history maps from AD 1 to 1962.', 4000);
     if (key === 'ref' && settings.ref && !snap().ref) flash('No true-border overlay for this map. It exists for real-history maps taken straight from the source data, and scenarios branched from them.', 4000);
   };
 });

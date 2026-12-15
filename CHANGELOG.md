@@ -2,6 +2,10 @@
 
 Alt History Atlas is a free, browser-based map editor for alternate history. Live at https://zachzc3.github.io/alt-history-atlas/.
 
+## Real borders on the history maps
+
+- On the built-in maps from AD 1 to 1962, every state the source maps draw is now filled with its real shape, clipped to today's coastline, instead of a mosaic of modern provinces and districts. Toggle it with "Real borders" under Map. Painting, branching and everything after 1962 still work on provinces and districts. The shapes are in `data/history/true/`, built by Empire Revival's `tools/build_true.py`.
+
 ## 1861 Germany from the 1815 map
 
 - On the 1861 map, German and Polish lands now come from the 1815 source map (Kraków to Austria) instead of rules applied to 1871, so Hanover, Hesse, Holstein and the other German states appear with their real borders.
