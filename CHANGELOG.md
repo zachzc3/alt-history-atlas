@@ -2,6 +2,12 @@
 
 Alt History Atlas is a free, browser-based map editor for alternate history. Live at https://zachzc3.github.io/alt-history-atlas/.
 
+## Every Year: Africa, people and GDP, editing
+
+- Colonial Africa now changes hands colony by colony in the year it happened, about 40 corrections: Tunisia 1881, Egypt 1882, Togo and South West Africa 1884, Madagascar 1896, northern Nigeria 1903, Libya 1911. The Mahdist State starts in 1885, Darfur is independent from 1899 to 1916, and the Congo is the Congo Free State until 1908. Mexico no longer vanishes during its revolution.
+- Estimated population and GDP for every state in every year, in its card and as rankings.
+- Countries can be edited: rename, recolour, or give one another's land from any year. Changes run through the whole film, can be undone one by one, and can be shared as a link. Any year can also be opened in the atlas to redraw its borders.
+
 ## Every Year: late dates corrected
 
 - About 120 more changes now happen in their real year instead of the next year the source samples: the Soviet republics leave in 1991, Turkey begins in 1923, Saudi Arabia in 1932, the People's Republic of China in 1949, and so on back to the fall of Carthage. Czechia and Slovakia, which were early, split in 1993.

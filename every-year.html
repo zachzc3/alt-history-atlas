@@ -23,6 +23,11 @@
     <button id="zout" aria-label="Zoom out">−</button>
     <button id="zfit" aria-label="Show the whole world" title="Whole world">⤢</button>
   </div>
+  <div id="annex" hidden>
+    <span id="annexText"></span>
+    <label>Until <input id="until" placeholder="forever" autocomplete="off"></label>
+    <button id="annexDone">Done</button>
+  </div>
   <div id="tip" hidden></div>
   <div id="loading">Loading 5,400 years of borders…</div>
 </main>
@@ -31,7 +36,13 @@
   <section id="info" hidden></section>
   <section>
     <h2>Largest powers</h2>
+    <div id="measures" role="group" aria-label="Rank by"></div>
     <ol id="rank"></ol>
+    <p id="world" class="muted"></p>
+  </section>
+  <section id="mine" hidden></section>
+  <section>
+    <button id="toAtlas" title="Copies this year's map into the atlas editor, where you can paint provinces">Redraw this year's borders in the atlas</button>
   </section>
   <section>
     <h2>What changed</h2>
@@ -39,7 +50,9 @@
   </section>
   <details id="about">
     <summary>About this map</summary>
-    <p>Borders come from <a href="https://github.com/Seshat-Global-History-Databank/cliopatria" target="_blank" rel="noopener">Cliopatria</a> by the Seshat Global History Databank (<a href="https://doi.org/10.1038/s41597-025-04516-9" target="_blank" rel="noopener">paper</a>), used under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Changes made here: simplified shapes, new colours and short names, some dates corrected, and Alexander's empire relabelled. Coastlines are from Natural Earth.</p>
+    <p>Borders come from <a href="https://github.com/Seshat-Global-History-Databank/cliopatria" target="_blank" rel="noopener">Cliopatria</a> by the Seshat Global History Databank (<a href="https://doi.org/10.1038/s41597-025-04516-9" target="_blank" rel="noopener">paper</a>), used under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Changes made here: simplified shapes, new colours and short names, some dates corrected, colonial Africa dated colony by colony, and Alexander's empire relabelled. Coastlines are from Natural Earth.</p>
+    <p><b>People and GDP</b> are rough estimates. Each state gets the people of every modern country whose land it holds, in proportion to where they live today, at that country's population in the year shown. GDP is those people times GDP per person, in 2011 dollars adjusted for what money buys in each country, so China ranks above the United States today. Sources: HYDE, Gapminder and UN population, and the Maddison Project Database 2023, via <a href="https://ourworldindata.org" target="_blank" rel="noopener">Our World in Data</a> (CC BY 4.0). Before 1800 they are broad guesses.</p>
+    <p><b>Editing:</b> click a country, then Edit, to rename it, recolour it or give it land. Land given to a country passes to the states that follow it, and includes the states that follow the one that lost it. When the last of them falls, real history resumes. Changes stay in this browser and can be shared as a link.</p>
     <p>It is one scholarly reading of history. Ancient and medieval borders are estimates, and some changes are dated to within a few years, or within a century before 1000 BC. Grey land has no state recorded there in this data; people still lived there.</p>
   </details>
 </aside>

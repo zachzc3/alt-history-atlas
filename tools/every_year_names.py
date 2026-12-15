@@ -251,7 +251,9 @@ STARTS = [   # (name, year in the data, real year)
     ('South Sudan', 2014, 2011), ('State of Libya', 2014, 2011),
 ]
 # States the data ends too early: (name, its last year in the data, real last year). Their last shape is kept until then.
-EXTENDS = [('Polish-Lithuanian Commonwealth', 1793, 1794), ('Qajar Dynasty', 1923, 1924), ('Czechoslovakia', 1968, 1992), ('Republic of El Salvador', 1978, 1991),
+EXTENDS = [
+    ('Mexico', 1912, 1919),   # blank in the data during the revolution
+    ('Polish-Lithuanian Commonwealth', 1793, 1794), ('Qajar Dynasty', 1923, 1924), ('Czechoslovakia', 1968, 1992), ('Republic of El Salvador', 1978, 1991),
            ('Zaire', 1995, 1996)]
 # States the data starts too early: (name, year in the data, real year)
 LATER = [('Pahlavi Dynasty', 1924, 1925), ('Czech Republic', 1992, 1993), ('Slovakia', 1992, 1993), ('Democratic Republic of the Congo', 1996, 1997)]
@@ -263,3 +265,29 @@ ENDS = {'Union of Soviet Socialist Republics': 1990, 'Latin Empire': 1260, 'Nica
 MOVES = [('Ptolemaic Kingdom', -324, 'Macedonian Empire')]
 # Two states whose shapes are swapped in the source: (a, b, first year, last year)
 SWAPS = [('Qajar Dynasty', 'Dutch East Indies', 1895, 1897)]
+# Colonial Africa, colony by colony. The data samples 1885, 1890, 1895, 1898, 1900, 1905 and 1911 for whole empires, so each colony gets its own date here:
+# (state, (whose shape, in which year), which of today's countries to take from it or None for all, first year, last year).
+# Where the date of a claim and of real control differ, the date is the treaty, protectorate or conquest that other powers recognised.
+F, B, G = 'French Africa', 'British Africa', 'German Africa'
+PIECES = [
+    (F, (F, 1885), 'TUN', 1881, 1884), (F, (F, 1895), 'COG GAB', 1885, 1894), (F, (F, 1890), 'DJI', 1888, 1889), (F, (F, 1890), 'MLI', 1890, 1890),
+    (F, (F, 1895), 'CIV', 1893, 1894), (F, (F, 1895), 'BEN CAF', 1894, 1894), (F, (F, 1905), 'MLI', 1894, 1904), (F, (F, 1905), 'BFA', 1896, 1904),
+    (F, (F, 1898), 'MDG', 1896, 1897), (F, (F, 1905), 'NER', 1900, 1904), (F, (F, 1905), 'DZA', 1901, 1904), (F, (F, 1905), 'MRT', 1904, 1904),
+    (F, (F, 1911), 'TCD', 1909, 1910),
+    (B, (B, 1885), 'EGY', 1882, 1884), ('Mahdist State', ('Mahdist State', 1890), None, 1885, 1889), ('Sultanate of Darfur', ('Sultanate of Darfur', 1870), None, 1899, 1915),
+    (B, (B, 1890), 'SOL', 1887, 1889), (B, (B, 1895), 'MWI ZMB', 1891, 1894), (B, (B, 1895), 'UGA', 1894, 1894),
+    (B, ('Zululand', 1890), None, 1887, 1896), ('Colony of Natal', ('Zululand', 1890), None, 1897, 1897), (B, ('Colony of Natal', 1908), None, 1910, 1910),
+    ('British Cape Colony', (B, 1885), 'LSO', 1868, 1884), ('South African Republic', ('South African Republic', 1885), None, 1881, 1884),
+    ('British Gold Coast', ('British Gold Coast', 1898), 'GHA', 1896, 1897), ('British Gold Coast', ('British Gold Coast', 1900), 'GHA', 1898, 1899),
+    ('British Gold Coast', ('British Gold Coast', 1900), 'NGA', 1893, 1899), ('British Gold Coast', ('British Gold Coast', 1905), 'NGA', 1903, 1904),
+    (G, (G, 1885), 'NAM', 1884, 1884), (G, (G, 1890), 'TGO GHA', 1884, 1889), (G, (G, 1895), 'CMR', 1885, 1894), (G, (G, 1895), 'TZA', 1885, 1894),
+    (G, (G, 1898), 'RWA BDI', 1897, 1897), (G, (G, 1905), 'CMR', 1902, 1904),
+    ('Kingdom of Portugal', ('Kingdom of Portugal', 1895), 'MOZ', 1891, 1894), ('Portuguese Republic', ('Portuguese Republic', 1919), 'MOZ', 1918, 1918),
+    ('Belgian Congo', ('Belgian Congo', 1895), 'COD', 1891, 1894), ('Kingdom of Spain', ('Kingdom of Spain', 1890), 'SAH MAR', 1884, 1889),
+    ('Italian Africa', ('Italian Africa', 1912), 'LBY', 1911, 1911), ('Italian Africa', (B, 1890), 'SOM', 1889, 1940),
+    ('Ethiopian Empire', ('Ethiopian Empire', 1890), 'ETH', 1887, 1889), ('Ethiopian Empire', ('Ethiopian Empire', 1900), 'ETH', 1897, 1899),
+]
+# Land the data gives away too early: (state, countries, first year, last year)
+NOT_YET = [(F, 'MLI', 1880, 1889)]
+# One state, another name for part of its life: (name in the data, first year, last year, real name)
+RENAMES = [('Belgian Congo', 1885, 1907, 'Congo Free State')]

@@ -50,9 +50,31 @@ h2 { margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; 
 #info h3 i { display: inline-block; width: 13px; height: 13px; border-radius: 3px; margin-right: 7px; }
 #info .close { position: absolute; right: 0; top: 0; padding: 1px 8px; }
 #info p { margin: 4px 0; }
-#info .jump { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-#info .jump button { padding: 3px 8px; }
+#side .jump { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#side .jump button { padding: 3px 8px; }
 #info svg { display: block; width: 100%; height: 74px; margin-top: 8px; cursor: pointer; }
+#info dl { margin: 6px 0 0; }
+#info dl div { display: flex; gap: 8px; }
+#info dt { color: var(--muted); width: 76px; flex: none; }
+#info dd { margin: 0; }
+#measures { display: flex; margin-bottom: 6px; }
+#measures button { flex: 1; border-radius: 0; margin-left: -1px; padding: 3px 6px; color: var(--muted); }
+#measures button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+#measures button:last-child { border-radius: 0 6px 6px 0; }
+#measures button[aria-pressed=true], .edit[aria-pressed=true] { background: #35507a; color: #fff; }
+#world { margin: 6px 4px 0; font-size: 13px; }
+#toAtlas { width: 100%; }
+#editor { display: grid; grid-template-columns: 1fr 56px; gap: 8px; margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 6px; }
+#editor label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); min-width: 0; }
+#editor input { width: 100%; min-width: 0; }
+#editor input[type=color] { height: 34px; padding: 3px; }
+#editor .wide { grid-column: 1 / -1; }
+#mine ul { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow-y: auto; }
+#mine li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+#mine li button { padding: 0 8px; align-self: start; }
+#annex { position: absolute; z-index: 3; left: 12px; right: 60px; bottom: 12px; width: fit-content; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 8px 12px; }
+#until { width: 90px; }
+#until[aria-invalid=true] { border-color: #e5665c; }
 #about { color: var(--muted); font-size: 13px; }
 #about summary { cursor: pointer; }
 
@@ -80,7 +102,7 @@ h2 { margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; 
   #bar { order: 2; padding: 6px 10px 2px; }
   #buttons { justify-content: space-between; gap: 4px; }
   #restart, #go { display: none; }
-  #buttons > button, #speeds button { min-height: 40px; }
+  #buttons > button, #speeds button, #measures button { min-height: 40px; }
   #clock { top: 56px; width: 94%; }
   #year { font-size: 38px; }
   #headline { max-width: none; font-size: 15px; }

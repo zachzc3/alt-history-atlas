@@ -6,7 +6,7 @@ Source: Cliopatria (Seshat Global History Databank), CC BY 4.0, https://github.c
 Neighbours share exact vertices in Cliopatria, within a year and between years, so all of history becomes one topology:
 every border line ("arc") is stored once, rings are lists of arcs, and a state's shape for a span of years is a list of rings.
 
-Usage: python tools/build_every_year.py <cliopatria.geojson.zip> <natural-earth folder>
+Usage: python tools/build_every_year.py <cliopatria.geojson.zip> <natural-earth folder> <folder with population.csv and maddison.csv>
 """
 import collections, colorsys, gzip, hashlib, json, math, os, re, sys, time, zipfile
 import numpy as np
@@ -15,7 +15,7 @@ from shapely.geometry import LineString, Point, Polygon, shape
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from every_year_names import ANCHORS, EMPIRES, ENDS, EXTENDS, HEADLINES, LABELS, LATER, MOVES, STARTS, SWAPS
+from every_year_names import ANCHORS, EMPIRES, ENDS, EXTENDS, HEADLINES, LABELS, LATER, MOVES, NOT_YET, PIECES, RENAMES, STARTS, SWAPS
 
 SRC, NE = sys.argv[1], sys.argv[2]
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
@@ -79,11 +79,16 @@ for n, last in ENDS.items():
 if bad:
     sys.exit('\n'.join(bad))
 rows = [f for f in rows if f['properties']['FromYear'] <= f['properties']['ToYear']]
-for n, y0, y1, g in claimed:   # for the years added, cut the state out of whoever held its land
+km2 = lambda g: shapely.transform(g, lambda c: np.c_[np.radians(c[:, 0]) * 6371, np.sin(np.radians(c[:, 1])) * 6371]).area
+as_json = lambda g: json.loads(json.dumps(shapely.geometry.mapping(g)))
+
+
+def cut(g, y0, y1, who):
+    """Take the land g, in those years, from every state that who() picks."""
     for f in rows[:]:
         p = f['properties']
         lo, hi = max(p['FromYear'], y0), min(p['ToYear'], y1)
-        if p['Name'] == n or lo > hi:
+        if lo > hi or not who(p['Name']):
             continue
         h = fix(shape(f['geometry']))
         if h.intersection(g).area < 0.05:
@@ -99,8 +104,68 @@ for n, y0, y1, g in claimed:   # for the years added, cut the state out of whoev
         if p['ToYear'] > hi:
             rows.append({**f, 'properties': {**p, 'FromYear': hi + 1}})
         if rest:
-            rows.append({'geometry': json.loads(json.dumps(shapely.geometry.mapping(shapely.MultiPolygon(rest)))),
-                         'properties': {**p, 'FromYear': lo, 'ToYear': hi, 'Area': p['Area'] * left}})
+            rows.append({'geometry': as_json(shapely.MultiPolygon(rest)), 'properties': {**p, 'FromYear': lo, 'ToYear': hi, 'Area': p['Area'] * left}})
+
+
+def give(n, g, y0, y1, like):
+    """Add the land g to state n in those years; in years n does not exist, it exists with just that land."""
+    cut(g, y0, y1, lambda o: o != n)
+    free = set(range(y0, y1 + 1))
+    for f in of(n):
+        p = f['properties']
+        lo, hi = max(p['FromYear'], y0), min(p['ToYear'], y1)
+        if lo > hi:
+            continue
+        free -= set(range(lo, hi + 1))
+        u = shapely.union_all([fix(shape(f['geometry'])), g])
+        u = shapely.MultiPolygon([q for q in getattr(u, 'geoms', [u]) if q.geom_type == 'Polygon'])
+        rows.remove(f)
+        if p['FromYear'] < lo:
+            rows.append({**f, 'properties': {**p, 'ToYear': lo - 1}})
+        if p['ToYear'] > hi:
+            rows.append({**f, 'properties': {**p, 'FromYear': hi + 1}})
+        rows.append({'geometry': as_json(u), 'properties': {**p, 'FromYear': lo, 'ToYear': hi, 'Area': km2(u)}})
+    while free:
+        lo = hi = min(free)
+        while hi + 1 in free:
+            hi += 1
+        free -= set(range(lo, hi + 1))
+        rows.append({'geometry': as_json(g), 'properties': {**like, 'FromYear': lo, 'ToYear': hi, 'Area': km2(g)}})
+
+
+for n, y0, y1, g in claimed:   # for the years added, cut the state out of whoever held its land
+    cut(g, y0, y1, lambda o: o != n)
+
+today = collections.defaultdict(list)
+for f in json.load(open(os.path.join(NE, 'ne_10m_admin_0_countries.geojson'), encoding='utf-8'))['features']:
+    today[f['properties']['ADM0_A3']].append(fix(shape(f['geometry'])))
+land_of = lambda codes: unary_union([g for c in codes.split() for g in today[c]]).simplify(0.01).buffer(0.12)
+at = lambda n, y: next((f for f in of(n) if f['properties']['FromYear'] <= y <= f['properties']['ToYear']), None)
+shapes = []
+for n, (src, y), codes, y0, y1 in PIECES:   # every shape is read before any is changed
+    f = at(src, y)
+    if not f or (codes and any(c not in today for c in codes.split())):
+        sys.exit(f'PIECES: {src} {y} {codes}')
+    g = fix(shape(f['geometry']))
+    if codes:
+        g = g.intersection(land_of(codes))
+        g = shapely.MultiPolygon([q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 0.02])
+    if g.area < 0.1:
+        sys.exit(f'PIECES: {src} {y} {codes}: nothing there')
+    kin = min(of(n), key=lambda f: abs(f['properties']['FromYear'] - y0))
+    shapes.append((n, g, y0, y1, dict(kin['properties'])))
+for n, codes, y0, y1 in NOT_YET:
+    cut(land_of(codes), y0, y1, lambda o: o == n)
+for x in shapes:
+    give(*x)
+for a, y0, y1, b in RENAMES:
+    for f in of(a):
+        p = f['properties']
+        if p['FromYear'] <= y1 < p['ToYear']:
+            rows.append({**f, 'properties': {**p, 'FromYear': y1 + 1}})
+            p['ToYear'] = y1
+        if p['FromYear'] >= y0 and p['ToYear'] <= y1:
+            p.update(Name=b, Wikipedia=b)
 rows.sort(key=lambda f: (f['properties']['FromYear'], -f['properties']['Area']))
 log(len(rows), 'rows')
 
@@ -318,6 +383,8 @@ def py(lat):
 
 
 lab = {}
+CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cache', 'labels.json')
+spots = json.load(open(CACHE)) if os.path.exists(CACHE) else {}
 
 
 def label(k):
@@ -329,6 +396,10 @@ def label(k):
             best = (p.area, r, p)
     r, p = best[1], fix(best[2])
     if r in lab:
+        return lab[r]
+    code = hashlib.md5(repr([verts[i] for i in rings[r]]).encode()).hexdigest()
+    if code in spots:   # found in an earlier run
+        lab[r] = spots[code]
         return lab[r]
     if p.geom_type != 'Polygon':
         p = max(p.geoms, key=lambda q: q.area)
@@ -362,11 +433,13 @@ def label(k):
                 if win is None or score > win[0]:
                     m = (span[0] + span[1]) / 2
                     win = (score, [round(x + dx * m, 2), round(y + dy * m, 2), deg, round(L, 2), round(h, 2)])
-    lab[r] = win[1] if win else [round(cx, 2), round(cy, 2), 0, round(rad * 2, 2), round(rad, 2)]
+    spots[code] = lab[r] = win[1] if win else [round(cx, 2), round(cy, 2), 0, round(rad * 2, 2), round(rad, 2)]
     return lab[r]
 
 
 labels = [label(k) for k in range(len(rows))]
+os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+json.dump(spots, open(CACHE, 'w'))
 log(len(lab), 'label spots')
 
 
@@ -430,6 +503,22 @@ def short(n):
     return s if len(s) > 2 else n
 
 
+# ------------------------------------------------------------------ people: which part of each modern country's population lives in each shape
+from build_people import people
+
+
+def lonlat(key):
+    """A list of rings as one shape in degrees."""
+    ps = [Polygon([(verts[i][0] / Q, verts[i][1] / Q) for i in rings[r]]) for r in key]
+    return fix(unary_union([fix(p) for p in ps if p.exterior.is_ccw]).difference(unary_union([fix(p) for p in ps if not p.exterior.is_ccw])))
+
+
+keys = list(dict.fromkeys(map(tuple, row_rings)))
+now = {tuple(row_rings[k]) for k in active(2024)}
+shares, series, points = people([lonlat(k) for k in keys], [i for i, k in enumerate(keys) if k in now], OUT, sys.argv[3])
+share_of = {key: s for key, s in zip(keys, shares)}
+log('people')
+
 # ------------------------------------------------------------------ write
 overs = sorted({overlord(k) for k in range(len(rows))} - {None})
 anchor = lambda n: next((col for rx, _, col in ANCHORS if re.search(rx, n)), None)
@@ -449,16 +538,18 @@ data = {
     # name, map label, colour, Wikipedia page, the state it succeeded, the state that succeeded it
     'states': [[n, short(n), color[fams[n]], rows[by[n][-1]]['properties']['Wikipedia'] or '', num.get(parent.get(n), -1), num.get(heir.get(n), -1)] for n in names],
     'empires': [[o, short(o), anchor(o) or color.get(fams.get(o)) or '#8899aa'] for o in overs],
-    # state, first year, last year, empire or -1, km2, label, rings
-    'rows': [[num[NM(k)], *Y(k), overs.index(overlord(k)) if overlord(k) else -1, round(A(k)), labels[k], row_rings[k]] for k in range(len(rows))],
+    # state, first year, last year, empire or -1, km2, label, rings, [country, part per 10,000 of its people, ...]
+    'rows': [[num[NM(k)], *Y(k), overs.index(overlord(k)) if overlord(k) else -1, round(A(k)), labels[k], row_rings[k], share_of[tuple(row_rings[k])]] for k in range(len(rows))],
     'rings': ring_arcs, 'arcs': [delta(a) for a in arcs], 'coast': ''.join(map(str, arc_coast)),
-    'events': events, 'headlines': sorted(HEADLINES),
+    'people': series, 'events': events, 'headlines': sorted(HEADLINES),
 }
 path = os.path.join(OUT, 'every-year.json')
 with open(path, 'w', encoding='utf-8') as fh:
     json.dump(data, fh, ensure_ascii=False, separators=(',', ':'))
 log('every-year.json', os.path.getsize(path) // 1024, 'KB,', len(gzip.compress(open(path, 'rb').read(), 6)) // 1024, 'KB compressed')
 
+with open(os.path.join(OUT, 'province-points.json'), 'w', encoding='utf-8') as fh:
+    json.dump(points, fh, separators=(',', ':'))
 polys = []
 for p in land.simplify(0.03).geoms:
     if p.area > 0.01:

@@ -44,6 +44,16 @@ if (!state || !Array.isArray(state.scenarios) || !state.scenarios.length) {
   const s = newScenario('My first timeline');
   state = { current: s.id, scenarios: [s] };
 }
+// A year opened from every-year.html arrives here once, as a new scenario.
+const incoming = loadJSON('altHistoryAtlas.import');
+if (incoming && Array.isArray(incoming.nations) && incoming.assign) {
+  const s = newScenario(incoming.name);
+  s.pod = `Copied from the Every Year map of ${incoming.year < 0 ? `${-incoming.year} BC` : incoming.year}. What changes?`;
+  s.nations = incoming.nations.map(n => ({ id: n.id, name: n.name, color: n.color, notes: '', flag: '' }));
+  Object.assign(s.snapshots[0], { year: incoming.year, label: incoming.label || '', assign: incoming.assign });
+  state.scenarios.push(s); state.current = s.id;
+}
+localStorage.removeItem('altHistoryAtlas.import');
 const settings = Object.assign({ projection: 'winkel3', labels: true, prov: true, countries: true, natb: true, grat: false, brushSize: 1, detail: {}, flags: false, ref: false, real: true }, loadJSON(SETTINGS));
 if (settings.counties) settings.detail.USA = 3; // migrate the old US counties toggle
 delete settings.counties;
@@ -1228,4 +1238,5 @@ function flash(msg, ms) {
 
 $('nationColor').value = nextColor();
 renderAll();
+if (incoming) save();
 loadData();
