@@ -566,6 +566,9 @@ atlas = {
                    'parents': {str(idx[n] + 1): v for n, v in s['parents'].items()},
                    'owners': [idx[o] + 1 if o else 0 for o in s['owners']]} for s in snapshots],
 }
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from non_states import clear as clear_non_states   # ways of life, cultures, peoples without a state: left blank
+print(len(clear_non_states(atlas)), 'non-states left blank')
 with open(os.path.join(OUT, 'atlas.json'), 'w', encoding='utf-8') as fh:
     json.dump(atlas, fh, ensure_ascii=False, separators=(',', ':'))
 print(len(nation_names), 'nations;', os.path.getsize(os.path.join(OUT, 'atlas.json')) // 1024, 'KB')

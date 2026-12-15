@@ -2,6 +2,10 @@
 
 Alt History Atlas is a free, browser-based map editor for alternate history. Live at https://zachzc3.github.io/alt-history-atlas/.
 
+## Only states on the history maps
+
+- Entries in the source maps that are not states are left blank: ways of life ("Plain bison hunters", "Savanna hunter-gatherers"), archaeological cultures ("Hopewell Culture", "Laurel complex") and peoples without a state of their own ("Slavonic tribes", "Khoisan", and the homelands of many Indigenous peoples). 295 names, listed in `tools/non_states.py`; `build_history.py` applies it.
+
 ## Real borders on the history maps
 
 - On the built-in maps from AD 1 to 1962, every state the source maps draw is now filled with its real shape, clipped to today's coastline, instead of a mosaic of modern provinces and districts. Toggle it with "Real borders" under Map. Painting, branching and everything after 1962 still work on provinces and districts. The shapes are in `data/history/true/`, built by Empire Revival's `tools/build_true.py`.
