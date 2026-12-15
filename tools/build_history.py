@@ -500,6 +500,12 @@ for key, year, fname, label, notes in MILESTONES:
         b, rg, rn, par = from_file('1938')
         base, rgeoms = list(b), (rg, rn)
         owners = derive_1939(FIXES['1938'](b))
+    if key == '1939':
+        # world_1938 puts southern East Prussia in Poland; the border had not moved since 1922, so take Poland's
+        # land from the 1930 map (Memel goes to Germany by the rules above)
+        for i, p in enumerate(provs):
+            if p['a3'] == 'POL':
+                owners[i] = built['1930'][i]
     if key == '1861':
         # German and Polish borders barely moved from 1815 to 1864, and the 1815 map is real source data,
         # so take those lands from it rather than from rules on the 1871 map (Krakow went to Austria in 1846)
@@ -515,6 +521,10 @@ for key, year, fname, label, notes in MILESTONES:
     if base is not None:
         g_, n_ = (geoms, names) if geoms else rgeoms
         detail = refine(base, owners, g_, n_)
+        if key == '1939':
+            d1930 = next(x for x in snapshots if x['key'] == '1930')['detail']
+            detail = {d: v for d, v in detail.items() if not d.startswith('POL-')}
+            detail.update({d: v for d, v in d1930.items() if d.startswith('POL-')})
         if key == '1861':
             d1815 = next(x for x in snapshots if x['key'] == '1815')['detail']
             detail = {d: v for d, v in detail.items() if not d.startswith(('DEU-', 'POL-'))}

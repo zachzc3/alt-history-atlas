@@ -2,6 +2,10 @@
 
 Alt History Atlas is a free, browser-based map editor for alternate history. Live at https://zachzc3.github.io/alt-history-atlas/.
 
+## 1939 Germany and Poland corrected
+
+- The source map for 1938 gives southern East Prussia to Poland. The 1939 map now takes Poland's borders from the 1930 map, and its real borders add Memel to Germany and separate Slovakia and Hungarian Ruthenia from the Czech lands.
+
 ## Only states on the history maps
 
 - Entries in the source maps that are not states are left blank: ways of life ("Plain bison hunters", "Savanna hunter-gatherers"), archaeological cultures ("Hopewell Culture", "Laurel complex") and peoples without a state of their own ("Slavonic tribes", "Khoisan", and the homelands of many Indigenous peoples). 295 names, listed in `tools/non_states.py`; `build_history.py` applies it.
