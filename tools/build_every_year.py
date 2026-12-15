@@ -15,7 +15,7 @@ from shapely.geometry import LineString, Point, Polygon, shape
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from every_year_names import ANCHORS, EMPIRES, ENDS, HEADLINES, LABELS, MOVES, STARTS, SWAPS
+from every_year_names import ANCHORS, EMPIRES, ENDS, EXTENDS, HEADLINES, LABELS, LATER, MOVES, STARTS, SWAPS
 
 SRC, NE = sys.argv[1], sys.argv[2]
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
@@ -44,35 +44,55 @@ for a, last, b in MOVES:   # give a's shapes up to that year to b
         f['geometry'] = json.loads(json.dumps(shapely.geometry.mapping(unary_union([fix(shape(g['geometry'])) for g in parts]))))
         f['properties'] = {**p, 'Name': b, 'Area': sum(g['properties']['Area'] for g in parts),
                            'Wikipedia': next((g['properties']['Wikipedia'] for g in rows if g['properties']['Name'] == b), '')}
-for n, (old, new) in STARTS.items():
-    mine = [f['properties'] for f in rows if f['properties']['Name'] == n]
-    if not any(p['FromYear'] == old for p in mine):
-        sys.exit(f'STARTS: {n} has no change in {old}')
-    for p in mine:   # the new shape begins on time, and cuts short whatever the state had before
-        if p['FromYear'] == old:
+bad, claimed = [], []   # claimed: name, first and last year, shape
+of = lambda n: [f for f in rows if f['properties']['Name'] == n]
+for n, old, new in STARTS:
+    first = [f for f in of(n) if f['properties']['FromYear'] == old]
+    if len(first) != 1 or new >= old:
+        bad.append(f'STARTS: {n} has no change in {old}')
+        continue
+    claimed.append((n, new, old - 1, fix(shape(first[0]['geometry']))))
+    for f in of(n):   # the new shape begins on time, and cuts short whatever the state had before
+        p = f['properties']
+        if f is first[0]:
             p['FromYear'] = new
         elif p['FromYear'] < old:
             p['ToYear'] = min(p['ToYear'], new - 1)
+for n, old, new in LATER:
+    for f in of(n):
+        if f['properties']['ToYear'] >= old:
+            f['properties']['FromYear'] = max(f['properties']['FromYear'], new)
+    if not any(f['properties']['FromYear'] == new for f in of(n)):
+        bad.append(f'LATER: {n} {old}')
+for n, old, new in EXTENDS:
+    final = [f for f in of(n) if f['properties']['ToYear'] == old]
+    if len(final) != 1:
+        bad.append(f'EXTENDS: {n} does not end in {old}')
+        continue
+    final[0]['properties']['ToYear'] = new
+    claimed.append((n, old + 1, new, fix(shape(final[0]['geometry']))))
 for n, last in ENDS.items():
-    mine = [f['properties'] for f in rows if f['properties']['Name'] == n]
-    if not mine:
-        sys.exit(f'ENDS: no {n}')
-    for p in mine:
-        p['ToYear'] = min(p['ToYear'], last)
+    if not of(n):
+        bad.append(f'ENDS: no {n}')
+    for f in of(n):
+        f['properties']['ToYear'] = min(f['properties']['ToYear'], last)
+if bad:
+    sys.exit('\n'.join(bad))
 rows = [f for f in rows if f['properties']['FromYear'] <= f['properties']['ToYear']]
-for n, (old, new) in STARTS.items():   # for the years added, cut the state out of whoever held its land
-    mine = next(f for f in rows if f['properties']['Name'] == n and f['properties']['FromYear'] == new)
-    g = fix(shape(mine['geometry']))
+for n, y0, y1, g in claimed:   # for the years added, cut the state out of whoever held its land
     for f in rows[:]:
         p = f['properties']
-        lo, hi = max(p['FromYear'], new), min(p['ToYear'], old - 1)
-        if f is mine or lo > hi or p['Name'] in STARTS:
+        lo, hi = max(p['FromYear'], y0), min(p['ToYear'], y1)
+        if p['Name'] == n or lo > hi:
             continue
         h = fix(shape(f['geometry']))
-        i = h.intersection(g).area
-        if i < 0.1 * g.area:
+        if h.intersection(g).area < 0.05:
             continue
-        rest = [q for q in getattr(h.difference(g), 'geoms', [h.difference(g)]) if q.geom_type == 'Polygon' and q.area > 0.01]
+        rest = h.difference(g)
+        rest = [q for q in getattr(rest, 'geoms', [rest]) if q.geom_type == 'Polygon' and q.area > 0.01]
+        left = sum(q.area for q in rest) / h.area
+        if left < 0.04 and left * p['Area'] < 30000:   # scraps along the edge, not a state
+            rest = []
         rows.remove(f)
         if p['FromYear'] < lo:
             rows.append({**f, 'properties': {**p, 'ToYear': lo - 1}})
@@ -80,7 +100,7 @@ for n, (old, new) in STARTS.items():   # for the years added, cut the state out 
             rows.append({**f, 'properties': {**p, 'FromYear': hi + 1}})
         if rest:
             rows.append({'geometry': json.loads(json.dumps(shapely.geometry.mapping(shapely.MultiPolygon(rest)))),
-                         'properties': {**p, 'FromYear': lo, 'ToYear': hi, 'Area': p['Area'] * sum(q.area for q in rest) / h.area}})
+                         'properties': {**p, 'FromYear': lo, 'ToYear': hi, 'Area': p['Area'] * left}})
 rows.sort(key=lambda f: (f['properties']['FromYear'], -f['properties']['Area']))
 log(len(rows), 'rows')
 

@@ -2,6 +2,11 @@
 
 Alt History Atlas is a free, browser-based map editor for alternate history. Live at https://zachzc3.github.io/alt-history-atlas/.
 
+## Every Year: late dates corrected
+
+- About 120 more changes now happen in their real year instead of the next year the source samples: the Soviet republics leave in 1991, Turkey begins in 1923, Saudi Arabia in 1932, the People's Republic of China in 1949, and so on back to the fall of Carthage. Czechia and Slovakia, which were early, split in 1993.
+- Gaps filled: El Salvador from 1979 to 1991, Czechoslovakia from 1969 to 1992 (drawn as Soviet in the source) and Iraq from 2006 to 2013 (drawn as American).
+
 ## Every Year: all of history as a moving map
 
 - New page, `every-year.html`: the world's borders from 3400 BC to 2024, played like a film. Five speeds, a timeline, names stretched across each state, a ranking of the largest powers, a log of what changed, and a card for any state with its area over time. Any year can be linked, e.g. `every-year.html#1492`.
