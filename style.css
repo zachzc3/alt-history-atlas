@@ -69,9 +69,9 @@ label.row select { flex: 1; }
 #status.hide { opacity: 0; }
 
 @media (max-width: 800px) {
-  body { flex-direction: column-reverse; overflow: auto; }
+  body { flex-direction: column; overflow: auto; }
   #sidebar { width: 100%; border-right: 0; }
-  #stage { min-height: 70vh; }
+  #stage { order: -1; flex: none; height: 70vh; }
 }
 
 #detailList { max-height: 220px; overflow-y: auto; }
