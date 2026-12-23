@@ -1211,7 +1211,8 @@ $('svgBtn').onclick = async () => {
   download(new Blob([await exportSvgString()], { type: 'image/svg+xml' }), fileBase() + '.svg');
   flash('SVG saved', 2000);
 };
-$('pngBtn').onclick = async () => {
+$('pngBtn').onclick = $('shareMap').onclick = async event => {
+  const share = event.currentTarget.id === 'shareMap';
   flash('Rendering PNG…', 0);
   const scale = 2;
   const img = new Image();
@@ -1222,7 +1223,18 @@ $('pngBtn').onclick = async () => {
     ctx.fillStyle = '#10132a'; ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(img, 0, 0, c.width, c.height);
     URL.revokeObjectURL(url);
-    c.toBlob(b => { download(b, fileBase() + '.png'); flash('PNG saved', 2000); }, 'image/png');
+    c.toBlob(async b => {
+      if (!b) return flash('Map rendering failed', 3000);
+      const file = new File([b], fileBase() + '.png', {type:'image/png'});
+      try {
+        if (share && navigator.canShare?.({files:[file]})) {
+          await navigator.share({title:'Alt History Atlas', files:[file]});
+          return flash('Map shared', 2000);
+        }
+      } catch (e) { if (e.name === 'AbortError') return flash('Share canceled', 2000); }
+      download(b, file.name);
+      flash(share ? 'PNG saved for sharing' : 'PNG saved', 2500);
+    }, 'image/png');
   };
   img.onerror = () => flash('PNG export failed. Try Export SVG instead.', 4000);
   img.src = url;
