@@ -87,3 +87,6 @@ label.row select { flex: 1; }
 .ro-note { color: #e8c97a; font-size: .8rem; margin: 4px 0; }
 .pop-note { color: var(--muted); font-size: .75rem; margin: 2px 0 6px; }
 .drow i.auto { font-style: normal; font-size: 10px; color: #e8c97a; border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; margin-left: 4px; }
+
+/* iPhones zoom the page when a field under 16px gets focus */
+@media(pointer:coarse){input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=button],[type=submit]),select,textarea{font-size:16px!important}}

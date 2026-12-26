@@ -114,3 +114,6 @@ h2 { margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; 
   #headline { max-width: none; font-size: 15px; }
   #ticks button.minor { display: none; }
 }
+
+/* iPhones zoom the page when a field under 16px gets focus */
+@media(pointer:coarse){input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=button],[type=submit]),select,textarea{font-size:16px!important}}
